@@ -1,8 +1,10 @@
 package com.ascerten.backofficeapplication.controller;
 
+import com.ascerten.backofficeapplication.entity.LoginAudit;
 import com.ascerten.backofficeapplication.entity.User;
 import com.ascerten.backofficeapplication.entity.MasterUserRole;
 import com.ascerten.backofficeapplication.service.AuthService;
+import com.ascerten.backofficeapplication.service.LoginAuditService;
 import com.ascerten.backofficeapplication.service.RoleAccessService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,13 +34,16 @@ public class MicrosoftSSOAuthenticationSuccessHandler
 
     private final AuthService authService;
     private final RoleAccessService roleAccessService;
+    private final LoginAuditService loginAuditService;
 
     public MicrosoftSSOAuthenticationSuccessHandler(
             AuthService authService,
-            RoleAccessService roleAccessService) {
+            RoleAccessService roleAccessService,
+            LoginAuditService loginAuditService) {
 
         this.authService = authService;
         this.roleAccessService = roleAccessService;
+        this.loginAuditService = loginAuditService;
     }
 
     @Override
@@ -51,6 +56,12 @@ public class MicrosoftSSOAuthenticationSuccessHandler
         Object principal = authentication.getPrincipal();
 
         if (!(principal instanceof OidcUser oidcUser)) {
+            recordFailedLogin(
+                    LoginAuditService.FAILURE_SSO_REJECTED,
+                    null,
+                    null,
+                    request
+            );
             denyAccess(request, response);
             return;
         }
@@ -63,6 +74,12 @@ public class MicrosoftSSOAuthenticationSuccessHandler
         }
 
         if (emailId == null || emailId.isBlank()) {
+            recordFailedLogin(
+                    LoginAuditService.FAILURE_SSO_IDENTITY_MISSING,
+                    null,
+                    null,
+                    request
+            );
             denyAccess(request, response);
             return;
         }
@@ -75,6 +92,12 @@ public class MicrosoftSSOAuthenticationSuccessHandler
 
         if (userOptional.isEmpty()) {
             log.warn("Microsoft SSO rejected: database user validation failed");
+            recordFailedLogin(
+                    LoginAuditService.FAILURE_AUTHENTICATION,
+                    emailId,
+                    null,
+                    request
+            );
             denyAccess(request, response);
             return;
         }
@@ -87,6 +110,12 @@ public class MicrosoftSSOAuthenticationSuccessHandler
 
         if (activeRole.isEmpty()) {
             log.warn("Microsoft SSO rejected: active role validation failed");
+            recordFailedLogin(
+                    LoginAuditService.FAILURE_INACTIVE,
+                    emailId,
+                    user.getId(),
+                    request
+            );
             denyAccess(request, response);
             return;
         }
@@ -119,6 +148,28 @@ public class MicrosoftSSOAuthenticationSuccessHandler
         // Maintain dashboard compatibility
         session.setAttribute("loggedInUser", user.getName());
 
+        try {
+            LoginAudit loginAudit = loginAuditService.recordSuccess(
+                    user.getId(),
+                    LoginAuditService.AUTH_MICROSOFT_SSO,
+                    request,
+                    session.getId()
+            );
+
+            session.setAttribute(
+                    LoginAuditService.SESSION_LOGIN_AUDIT_ID,
+                    loginAudit.getId()
+            );
+        } catch (RuntimeException exception) {
+            log.error(
+                    "Microsoft SSO login audit insert failed for users_details id {}",
+                    user.getId(),
+                    exception
+            );
+            rejectSignIn(request, response);
+            return;
+        }
+
         // Redirect to role-based home page
         String homePath = roleAccessService.homePath(roleName);
 
@@ -143,6 +194,47 @@ public class MicrosoftSSOAuthenticationSuccessHandler
         // Redirect to login with an error indicator
         response.sendRedirect(
                 request.getContextPath() + "/login?error=sso_rejected"
+        );
+    }
+
+    private void recordFailedLogin(
+            String failureReason,
+            String emailId,
+            Long usersDetailsId,
+            HttpServletRequest request) {
+
+        try {
+            loginAuditService.recordFailure(
+                    LoginAuditService.AUTH_MICROSOFT_SSO,
+                    failureReason,
+                    emailId,
+                    usersDetailsId,
+                    request
+            );
+        } catch (RuntimeException exception) {
+            log.error(
+                    "Failed Microsoft SSO login was not written to login_audit. reason={}",
+                    failureReason,
+                    exception
+            );
+        }
+    }
+
+    // The Microsoft user was accepted, but the audit row could not be stored.
+    private void rejectSignIn(
+            HttpServletRequest request,
+            HttpServletResponse response) throws IOException {
+
+        SecurityContextHolder.clearContext();
+
+        HttpSession session = request.getSession(false);
+
+        if (session != null) {
+            session.invalidate();
+        }
+
+        response.sendRedirect(
+                request.getContextPath() + "/login?error=sign_in_failed"
         );
     }
 }

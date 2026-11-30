@@ -1,7 +1,9 @@
 package com.ascerten.backofficeapplication.controller;
 
+import com.ascerten.backofficeapplication.entity.LoginAudit;
 import com.ascerten.backofficeapplication.entity.MasterUserRole;
 import com.ascerten.backofficeapplication.service.AuthService;
+import com.ascerten.backofficeapplication.service.LoginAuditService;
 import com.ascerten.backofficeapplication.service.RoleAccessService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,6 +24,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -34,18 +39,23 @@ public class UserController {
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
+    private static final Logger log = LoggerFactory.getLogger(UserController.class);
+
     private final AuthService authService;
     private final RoleAccessService roleAccessService;
     private final SecurityContextRepository securityContextRepository;
+    private final LoginAuditService loginAuditService;
 
     public UserController(
             AuthService authService,
             RoleAccessService roleAccessService,
-            SecurityContextRepository securityContextRepository) {
+            SecurityContextRepository securityContextRepository,
+            LoginAuditService loginAuditService) {
 
         this.authService = authService;
         this.roleAccessService = roleAccessService;
         this.securityContextRepository = securityContextRepository;
+        this.loginAuditService = loginAuditService;
     }
 
     @GetMapping("/")
@@ -123,6 +133,14 @@ public class UserController {
                 );
             }
 
+            recordFailedLogin(
+                    LoginAuditService.AUTH_PASSWORD,
+                    LoginAuditService.FAILURE_VALIDATION,
+                    emailId,
+                    null,
+                    request
+            );
+
             return "redirect:/login";
         }
 
@@ -148,6 +166,14 @@ public class UserController {
                         redirectAttributes.addFlashAttribute(
                                 "enteredEmail",
                                 trimmedEmail
+                        );
+
+                        recordFailedLogin(
+                                LoginAuditService.AUTH_PASSWORD,
+                                LoginAuditService.FAILURE_INACTIVE,
+                                trimmedEmail,
+                                user.getId(),
+                                request
                         );
 
                         return "redirect:/login";
@@ -216,11 +242,54 @@ public class UserController {
                             response
                     );
 
+                    try {
+                        LoginAudit loginAudit = loginAuditService.recordSuccess(
+                                user.getId(),
+                                LoginAuditService.AUTH_PASSWORD,
+                                request,
+                                session.getId()
+                        );
+
+                        session.setAttribute(
+                                LoginAuditService.SESSION_LOGIN_AUDIT_ID,
+                                loginAudit.getId()
+                        );
+                    } catch (RuntimeException exception) {
+                        log.error(
+                                "Password login audit insert failed for users_details id {}",
+                                user.getId(),
+                                exception
+                        );
+
+                        SecurityContextHolder.clearContext();
+                        session.invalidate();
+
+                        redirectAttributes.addFlashAttribute(
+                                "loginError",
+                                "Sign-in could not be completed. Please try again."
+                        );
+
+                        redirectAttributes.addFlashAttribute(
+                                "enteredEmail",
+                                trimmedEmail
+                        );
+
+                        return "redirect:/login";
+                    }
+
                     // Redirect according to user's role
                     return "redirect:" + homePath(session);
                 })
 
                 .orElseGet(() -> {
+
+                    recordFailedLogin(
+                            LoginAuditService.AUTH_PASSWORD,
+                            LoginAuditService.FAILURE_AUTHENTICATION,
+                            trimmedEmail,
+                            null,
+                            request
+                    );
 
                     redirectAttributes.addFlashAttribute(
                             "loginError",
@@ -243,6 +312,23 @@ public class UserController {
 
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
+
+        HttpSession session = request.getSession(false);
+        Long loginAuditId = readLoginAuditId(session);
+
+        if (loginAuditId != null) {
+            try {
+                loginAuditService.markLoggedOut(loginAuditId);
+            } catch (RuntimeException exception) {
+                log.error(
+                        "Logout audit update failed for login_audit id {}",
+                        loginAuditId,
+                        exception
+                );
+            }
+        } else if (session != null && session.getAttribute("loggedInUserId") != null) {
+            log.error("Authenticated logout has no loginAuditId. No login_audit row was updated.");
+        }
 
         // Clear Spring Security authentication and invalidate session
         new SecurityContextLogoutHandler().logout(
@@ -297,5 +383,48 @@ public class UserController {
         }
 
         return "/access-denied";
+    }
+
+    private void recordFailedLogin(
+            String authMethod,
+            String failureReason,
+            String emailId,
+            Long usersDetailsId,
+            HttpServletRequest request) {
+
+        try {
+            loginAuditService.recordFailure(
+                    authMethod,
+                    failureReason,
+                    emailId,
+                    usersDetailsId,
+                    request
+            );
+        } catch (RuntimeException exception) {
+            log.error(
+                    "Failed login was not written to login_audit. reason={}",
+                    failureReason,
+                    exception
+            );
+        }
+    }
+
+    private Long readLoginAuditId(HttpSession session) {
+
+        if (session == null) {
+            return null;
+        }
+
+        Object value = session.getAttribute(LoginAuditService.SESSION_LOGIN_AUDIT_ID);
+
+        if (value instanceof Long id) {
+            return id;
+        }
+
+        if (value instanceof Number id) {
+            return id.longValue();
+        }
+
+        return null;
     }
 }
