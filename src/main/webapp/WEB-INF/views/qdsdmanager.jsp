@@ -227,10 +227,6 @@
                         <button type="button" class="qdsd-date-clear" id="clearQdsdDates">Clear Dates</button>
                     </div>
 
-                    <button type="submit" class="qdsd-filter-button">
-                        Apply
-                    </button>
-
                     <a href="${pageContext.request.contextPath}/qdsdmanager"
                        class="qdsd-reset-button">
                         Reset
@@ -567,11 +563,27 @@
         });
     }
 
+    const qdsdFilterForm = document.querySelector(".qdsd-toolbar");
+
     document.getElementById("clearQdsdDates").addEventListener("click", function() {
-        const form = this.closest("form");
-        form.querySelector('[name="fromDate"]').value = "";
-        form.querySelector('[name="toDate"]').value = "";
-        form.submit();
+        qdsdFilterForm.querySelector('[name="fromDate"]').value = "";
+        qdsdFilterForm.querySelector('[name="toDate"]').value = "";
+        qdsdFilterForm.submit();
+    });
+
+    qdsdFilterForm.querySelectorAll('input[type="radio"], input[type="date"]').forEach(function(input) {
+        input.addEventListener("change", function() {
+            qdsdFilterForm.submit();
+        });
+    });
+
+    const qdsdSearch = qdsdFilterForm.querySelector('input[type="search"]');
+    let qdsdSearchTimer;
+    qdsdSearch.addEventListener("input", function() {
+        clearTimeout(qdsdSearchTimer);
+        qdsdSearchTimer = setTimeout(function() {
+            qdsdFilterForm.submit();
+        }, 400);
     });
 
 </script>

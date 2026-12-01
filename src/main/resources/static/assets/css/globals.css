@@ -2376,22 +2376,22 @@ body {
 
 .details-history-table th:nth-child(1),
 .details-history-table td:nth-child(1) {
-    width: 15%;
+    width: 18%;
 }
 
 .details-history-table th:nth-child(2),
 .details-history-table td:nth-child(2) {
-    width: 10%;
+    width: 22%;
 }
 
 .details-history-table th:nth-child(3),
 .details-history-table td:nth-child(3) {
-    width: 17%;
+    width: 16%;
 }
 
 .details-history-table th:nth-child(4),
 .details-history-table td:nth-child(4) {
-    width: 15%;
+    width: 16%;
 }
 
 .details-history-table th:nth-child(5),
@@ -2401,7 +2401,7 @@ body {
 
 .details-history-table th:nth-child(6),
 .details-history-table td:nth-child(6) {
-    width: 35%;
+    width: 20%;
 }
 
 
@@ -2469,11 +2469,14 @@ body {
 /* Common History Status */
 .history-status {
     display: inline-block;
+    max-width: 100%;
     padding: 4px 9px;
     border-radius: 12px;
     font-size: 11px;
     font-weight: 600;
-    white-space: nowrap;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 /* Success - Green */
@@ -5360,6 +5363,7 @@ body:has(.login-page) {
   align-items: center;
   justify-content: center;
   padding: 24px;
+  overflow: visible;
   font-family: Inter, sans-serif;
   color: #13173a;
   background: #fafbfd;
@@ -5368,6 +5372,7 @@ body:has(.login-page) {
 .login-card {
   display: flex;
   width: min(440px, 100%);
+  max-width: 440px;
   padding: 32px;
   flex-direction: column;
   align-items: stretch;
