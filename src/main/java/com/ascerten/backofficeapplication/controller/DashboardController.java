@@ -1,4 +1,3 @@
-
 package com.ascerten.backofficeapplication.controller;
 
 import com.ascerten.backofficeapplication.dto.DashboardResponse;
@@ -11,6 +10,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+
 @Controller
 public class DashboardController {
 
@@ -22,11 +24,11 @@ public class DashboardController {
 
     @GetMapping("/dashboard")
     public String dashboard(
-            @RequestParam(required = false) String range,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
             HttpSession session,
             Model model) {
 
-        // Get user details from the validated session
         model.addAttribute(
                 "userName",
                 session.getAttribute("loggedInUserName")
@@ -37,17 +39,51 @@ public class DashboardController {
                 session.getAttribute("loggedInRoleName")
         );
 
-        // Chart range in days (7, 14 or 30); anything else uses the default.
-        int rangeDays = DashboardService.resolveRange(range);
+        LocalDate today = dashboardService.today();
+        LocalDate defaultFrom = today.minusDays(DashboardService.DEFAULT_RANGE_DAYS - 1L);
+        LocalDate fromDate = parseDate(from);
+        LocalDate toDate = parseDate(to);
+        String dateError = null;
 
-        // Fetch dashboard data
+        boolean requested = hasText(from) || hasText(to);
+        if (!requested) {
+            fromDate = defaultFrom;
+            toDate = today;
+        } else if (fromDate == null || toDate == null) {
+            dateError = DashboardService.INVALID_DATE_MESSAGE;
+            fromDate = defaultFrom;
+            toDate = today;
+        } else if (fromDate.isAfter(toDate)) {
+            dateError = DashboardService.DATE_ORDER_MESSAGE;
+            fromDate = defaultFrom;
+            toDate = today;
+        } else if (DashboardService.longerThanMax(fromDate, toDate)) {
+            dateError = DashboardService.DATE_LENGTH_MESSAGE;
+            fromDate = defaultFrom;
+            toDate = today;
+        }
+
         DashboardResponse dashboardData =
-                dashboardService.getDashboardData(rangeDays);
+                dashboardService.getDashboardData(fromDate, toDate);
 
         model.addAttribute("dashboardData", dashboardData);
-        model.addAttribute("rangeDays", rangeDays);
-        model.addAttribute("rangeOptions", DashboardService.RANGE_OPTIONS);
+        model.addAttribute("dateError", dateError);
 
         return "dashboard";
+    }
+
+    private static LocalDate parseDate(String value) {
+        if (!hasText(value)) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(value.trim());
+        } catch (DateTimeParseException exception) {
+            return null;
+        }
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 }

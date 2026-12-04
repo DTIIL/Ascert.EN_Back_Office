@@ -1,4 +1,4 @@
-
+﻿
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=8">
 
 </head>
 
@@ -23,133 +23,67 @@
 
     <main class="app-content">
 
-            <section class="reports-section">
-
-                <header class="reports-page-heading">
+            <section>
+                <header class="page-head">
                     <div>
                         <h1>Reports</h1>
-                        <p>View and access reports across the Ascert.EN platform.</p>
+                        <p>QDSDs, devices, and the exceptions that need a look.</p>
                     </div>
                 </header>
-
-                <div class="reports-grid">
-
-                    <!-- Provisioning Report -->
-                    <a href="${pageContext.request.contextPath}/report/provisioning"
-                       class="report-card">
-
-                        <div class="report-card-icon">
-                            <svg viewBox="0 0 24 24">
-                                <path d="M4 4h16v16H4z"/>
-                                <path d="M8 8h8M8 12h8M8 16h5"/>
-                            </svg>
+                <div class="report-groups">
+                    <section>
+                        <h2>QDSDs and DSCs</h2>
+                        <div class="report-grid">
+                            <a class="report-card" href="${pageContext.request.contextPath}/report/qdsd-usage">
+                                <span class="report-icon">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>
+                                    QDSD usage
+                                </span>
+                                <span class="report-content">View QDSD usage and activity information.</span>
+                            </a>
+                            <a class="report-card" href="${pageContext.request.contextPath}/report/dsc-download">
+                                <span class="report-icon">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+                                    DSC downloads
+                                </span>
+                                <span class="report-content">View DSC download information.</span>
+                            </a>
+                            <a class="report-card" href="${pageContext.request.contextPath}/report/signing">
+                                <span class="report-icon">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/></svg>
+                                    Signing
+                                </span>
+                                <span class="report-content">View document signing information.</span>
+                            </a>
                         </div>
-
-                        <div class="report-card-content">
-                            <h2>Provisioning Report</h2>
-                            <p>View device provisioning and QDSD status information.</p>
+                    </section>
+                    <section>
+                        <h2>Devices</h2>
+                        <div class="report-grid">
+                            <a class="report-card" href="${pageContext.request.contextPath}/report/provisioning">
+                                <span class="report-icon">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+                                    Provisioning
+                                </span>
+                                <span class="report-content">View device provisioning and QDSD status information.</span>
+                            </a>
+                            <a class="report-card" href="${pageContext.request.contextPath}/report/device">
+                                <span class="report-icon">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 5h4M11 18h2"/></svg>
+                                    Devices
+                                </span>
+                                <span class="report-content">View registered device information.</span>
+                            </a>
+                            <a class="report-card" href="${pageContext.request.contextPath}/report/failure">
+                                <span class="report-icon">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2L12 3z"/><path d="M12 9v5M12 17h.01"/></svg>
+                                    Failures
+                                </span>
+                                <span class="report-content">View failure and error information.</span>
+                            </a>
                         </div>
-
-                        <span class="report-card-arrow">→</span>
-                    </a>
-
-                    <!-- QDSD Usage Report -->
-                    <a href="${pageContext.request.contextPath}/report/qdsd-usage"
-                       class="report-card">
-
-                        <div class="report-card-icon">
-                            <svg viewBox="0 0 24 24">
-                                <rect x="5" y="3" width="14" height="18" rx="2"/>
-                                <path d="M9 7h6M9 11h6M9 15h3"/>
-                            </svg>
-                        </div>
-
-                        <div class="report-card-content">
-                            <h2>QDSD Usage Report</h2>
-                            <p>View QDSD usage and activity information.</p>
-                        </div>
-
-                        <span class="report-card-arrow">→</span>
-                    </a>
-
-                    <!-- Device Report -->
-                    <a href="${pageContext.request.contextPath}/report/device"
-                       class="report-card">
-
-                        <div class="report-card-icon">
-                            <svg viewBox="0 0 24 24">
-                                <rect x="7" y="2" width="10" height="20" rx="2"/>
-                                <path d="M10 5h4M11 18h2"/>
-                            </svg>
-                        </div>
-
-                        <div class="report-card-content">
-                            <h2>Device Report</h2>
-                            <p>View registered device information.</p>
-                        </div>
-
-                        <span class="report-card-arrow">→</span>
-                    </a>
-
-                    <!-- Failure Report -->
-                    <a href="${pageContext.request.contextPath}/report/failure"
-                       class="report-card">
-
-                        <div class="report-card-icon">
-                            <svg viewBox="0 0 24 24">
-                                <path d="M12 3 22 20H2L12 3z"/>
-                                <path d="M12 9v5M12 17h.01"/>
-                            </svg>
-                        </div>
-
-                        <div class="report-card-content">
-                            <h2>Failure Report</h2>
-                            <p>View failure and error information.</p>
-                        </div>
-
-                        <span class="report-card-arrow">→</span>
-                    </a>
-
-                    <!-- DSC Download Report -->
-                    <a href="${pageContext.request.contextPath}/report/dsc-download"
-                       class="report-card">
-
-                        <div class="report-card-icon">
-                            <svg viewBox="0 0 24 24">
-                                <path d="M12 3v12M7 10l5 5 5-5"/>
-                                <path d="M5 18v3h14v-3"/>
-                            </svg>
-                        </div>
-
-                        <div class="report-card-content">
-                            <h2>DSC Download Report</h2>
-                            <p>View DSC download information.</p>
-                        </div>
-
-                        <span class="report-card-arrow">→</span>
-                    </a>
-
-                    <!-- Signing Report -->
-                    <a href="${pageContext.request.contextPath}/report/signing"
-                       class="report-card">
-
-                        <div class="report-card-icon">
-                            <svg viewBox="0 0 24 24">
-                                <path d="m4 16 4-1 9-9a2.1 2.1 0 0 0-3-3l-9 9-1 4z"/>
-                                <path d="M12 4l3 3M4 20h16"/>
-                            </svg>
-                        </div>
-
-                        <div class="report-card-content">
-                            <h2>Signing Report</h2>
-                            <p>View document signing information.</p>
-                        </div>
-
-                        <span class="report-card-arrow">→</span>
-                    </a>
-
+                    </section>
                 </div>
-
             </section>
 
         </main>

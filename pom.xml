@@ -92,11 +92,17 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- External Tomcat deployment -->
+        <!-- External Tomcat deployment. Embedded Tomcat stays out of the WAR. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-tomcat</artifactId>
             <scope>provided</scope>
+        </dependency>
+
+        <!-- Required at runtime by JspDocumentRootConfig. The Tomcat starter is provided, so this module is not packaged unless declared here. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-web-server</artifactId>
         </dependency>
 
         <!-- Testing -->
@@ -128,6 +134,24 @@
         <dependency>
             <groupId>org.apache.tomcat.embed</groupId>
             <artifactId>tomcat-embed-jasper</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- External Tomcat already provides these. Packaging them clashes with the server. -->
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.el</groupId>
+            <artifactId>jakarta.el-api</artifactId>
+            <version>5.0.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tomcat.embed</groupId>
+            <artifactId>tomcat-embed-el</artifactId>
             <scope>provided</scope>
         </dependency>
 

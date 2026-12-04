@@ -1,4 +1,4 @@
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+﻿<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
 
@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=8">
 
 
     <style>
@@ -75,6 +75,10 @@
             border-top: 1px solid #e5e7eb;
             margin: 12px 0;
         }
+
+        #qdsd-grid tr.data-row {
+            cursor: pointer;
+        }
     </style>
 </head>
 
@@ -92,12 +96,30 @@
                 <header class="page-head">
                     <div>
                         <h1>QDSD Manager</h1>
-                        <p>View and manage every qualified digital signing device.</p>
+                        <p>Find a QDSD and see where it is in pairing, DSC download and signing.</p>
+                    </div>
+                    <div class="bo-actions">
+                        <button class="bo-btn" type="button" id="qdsdExport">Export Excel</button>
                     </div>
                 </header>
 
+                <div class="bo-chips" id="qdsdChips">
+                    <button class="bo-chip${empty selectedPairingStatus and empty selectedDownloadStatus and empty selectedQdsdStatus ? ' is-on' : ''}"
+                            type="button" data-field="" data-value="">All</button>
+                    <button class="bo-chip${selectedQdsdStatus eq 'Ready' ? ' is-on' : ''}"
+                            type="button" data-field="qdsdStatus" data-value="Ready">Ready</button>
+                    <button class="bo-chip${selectedQdsdStatus eq 'Waiting for DSC' ? ' is-on' : ''}"
+                            type="button" data-field="qdsdStatus" data-value="Waiting for DSC">Waiting for DSC</button>
+                    <button class="bo-chip${selectedDownloadStatus eq 'Download Failed' ? ' is-on' : ''}"
+                            type="button" data-field="downloadStatus" data-value="Download Failed">Download failed</button>
+                    <button class="bo-chip${selectedPairingStatus eq 'Not Paired' ? ' is-on' : ''}"
+                            type="button" data-field="pairingStatus" data-value="Not Paired">Not paired</button>
+                    <button class="bo-chip${selectedQdsdStatus eq 'Suspended' ? ' is-on' : ''}"
+                            type="button" data-field="qdsdStatus" data-value="Suspended">Suspended</button>
+                </div>
+
                 <!-- Search and Filter -->
-                <form class="qdsd-toolbar"
+                <form class="qdsd-toolbar toolbar"
                       action="${pageContext.request.contextPath}/qdsdmanager"
                       method="get">
 
@@ -248,7 +270,7 @@
                 </c:if>
 
                 <!-- QDSD Table -->
-                <div class="qdsd-table-card">
+                <div class="qdsd-table-card" id="qdsd-grid">
 
                     <div class="qdsd-table-heading">
                         <div>
@@ -273,7 +295,7 @@
                                     <th>Download</th>
                                     <th>QDSD Status</th>
                                     <th>Last Used</th>
-                                    <th>Action</th>
+                                    <th data-export-ignore>Action</th>
                                 </tr>
                             </thead>
 
@@ -285,7 +307,7 @@
 
                                         <c:forEach var="qdsd" items="${qdsdList}">
 
-                                            <tr>
+                                            <tr class="data-row">
 
                                                 <td class="qdsd-id">
                                                     <c:out value="${qdsd.qdsdId}"/>
@@ -575,6 +597,100 @@
         input.addEventListener("change", function() {
             qdsdFilterForm.submit();
         });
+    });
+
+    function selectQdsdRadio(name, value) {
+        const radios = qdsdFilterForm.querySelectorAll('input[name="' + name + '"]');
+        let matched = false;
+        radios.forEach(function(radio) {
+            const on = radio.value === value;
+            radio.checked = on;
+            if (on) {
+                matched = true;
+            }
+        });
+        if (!matched) {
+            const all = qdsdFilterForm.querySelector('input[name="' + name + '"][value=""]');
+            if (all) {
+                all.checked = true;
+            }
+        }
+    }
+
+    document.querySelectorAll("#qdsdChips .bo-chip").forEach(function(chip) {
+        chip.addEventListener("click", function() {
+            const field = chip.getAttribute("data-field");
+            const value = chip.getAttribute("data-value") || "";
+            ["pairingStatus", "downloadStatus", "qdsdStatus"].forEach(function(name) {
+                selectQdsdRadio(name, name === field ? value : "");
+            });
+            qdsdFilterForm.submit();
+        });
+    });
+
+    document.querySelectorAll("#qdsd-grid tbody tr.data-row").forEach(function(row) {
+        row.addEventListener("click", function(event) {
+            if (event.target.closest("a, button")) {
+                return;
+            }
+            const link = row.querySelector("a.qdsd-view-link");
+            if (link) {
+                window.location.href = link.href;
+            }
+        });
+    });
+
+    document.getElementById("qdsdExport").addEventListener("click", function() {
+        const table = document.querySelector("#qdsd-grid table");
+        if (!table || !table.tHead || !table.tBodies[0]) {
+            return;
+        }
+        const headers = [];
+        const indexes = [];
+        Array.prototype.forEach.call(table.tHead.rows[0].cells, function(cell, index) {
+            if (cell.hasAttribute("data-export-ignore") || !cell.textContent.trim()) {
+                return;
+            }
+            headers.push(cell.innerText.replace(/\s+/g, " ").trim());
+            indexes.push(index);
+        });
+        const rows = Array.prototype.filter.call(table.tBodies[0].rows, function(row) {
+            return row.classList.contains("data-row") && !row.hidden;
+        }).map(function(row) {
+            return indexes.map(function(index) {
+                const cell = row.cells[index];
+                return cell ? cell.innerText.replace(/\s+/g, " ").trim() : "";
+            });
+        });
+        if (!rows.length) {
+            return;
+        }
+        const escapeXml = function(value) {
+            return String(value)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        };
+        let xml = '<?xml version="1.0"?>\n<?mso-application progid="Excel.Sheet"?>\n';
+        xml += '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n';
+        xml += '<Worksheet ss:Name="QDSD"><Table>\n';
+        const addRow = function(cells) {
+            xml += "<Row>";
+            cells.forEach(function(cell) {
+                xml += '<Cell><Data ss:Type="String">' + escapeXml(cell) + "</Data></Cell>";
+            });
+            xml += "</Row>\n";
+        };
+        addRow(headers);
+        rows.forEach(addRow);
+        xml += "</Table></Worksheet></Workbook>";
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([xml], { type: "application/vnd.ms-excel" }));
+        link.download = "qdsd-manager.xls";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
     });
 
     const qdsdSearch = qdsdFilterForm.querySelector('input[type="search"]');

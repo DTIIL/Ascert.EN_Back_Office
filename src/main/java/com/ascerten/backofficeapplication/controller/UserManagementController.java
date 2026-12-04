@@ -15,6 +15,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Controller
@@ -136,10 +137,7 @@ public class UserManagementController {
 
         } catch (IllegalArgumentException exception) {
 
-            redirectAttributes.addFlashAttribute(
-                    "error",
-                    exception.getMessage()
-            );
+            rejectUserForm(redirectAttributes, exception, username);
 
             return "redirect:/user?showForm=true";
         }
@@ -179,12 +177,34 @@ public class UserManagementController {
 
         } catch (IllegalArgumentException exception) {
 
-            redirectAttributes.addFlashAttribute(
-                    "error",
-                    exception.getMessage()
-            );
+            rejectUserForm(redirectAttributes, exception, username);
 
             return "redirect:/user?editId=" + id;
         }
+    }
+
+    // Username problems stay on the username field. Other messages stay in the page banner.
+    private void rejectUserForm(
+            RedirectAttributes redirectAttributes,
+            IllegalArgumentException exception,
+            String username) {
+
+        String message = exception.getMessage();
+
+        if (message != null
+                && message.toLowerCase(Locale.ROOT).contains("username")) {
+
+            redirectAttributes.addFlashAttribute(
+                    "fieldErrors",
+                    Map.of("username", message)
+            );
+            redirectAttributes.addFlashAttribute(
+                    "enteredUsername",
+                    username == null ? "" : username
+            );
+            return;
+        }
+
+        redirectAttributes.addFlashAttribute("error", message);
     }
 }

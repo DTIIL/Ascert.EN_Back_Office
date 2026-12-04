@@ -1,4 +1,4 @@
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+﻿<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=8">
 
     <style>
         .factory-status-filter {
@@ -73,15 +73,23 @@
             <section class="factory-list-page">
 
                 <!-- Page Header -->
-                <header class="factory-list-header">
+                <header class="page-head factory-list-header">
                     <div>
                         <h1>Factory Provisioning</h1>
                         <p>Track every device from the factory floor to a locked state.</p>
                     </div>
                 </header>
 
+                <div class="bo-chips" id="factoryChips">
+                    <button class="bo-chip is-on" type="button" data-value="">All</button>
+                    <button class="bo-chip" type="button" data-value="not paired">Not Paired</button>
+                    <button class="bo-chip" type="button" data-value="paired">Paired</button>
+                    <button class="bo-chip" type="button" data-value="suspended">Suspended</button>
+                    <button class="bo-chip" type="button" data-value="lost">Lost</button>
+                </div>
+
                 <!-- Search -->
-                <div class="factory-toolbar">
+                <div class="factory-toolbar toolbar">
 
                     <input type="search"
                            id="searchInput"
@@ -486,8 +494,26 @@ function parseEpochDate(rawDate) {
         renderTable();
     }
 
+    function syncFactoryChips() {
+        const value = statusFilter.value;
+        document.querySelectorAll("#factoryChips .bo-chip").forEach(function(chip) {
+            chip.classList.toggle("is-on", chip.getAttribute("data-value") === value);
+        });
+    }
+
+    document.querySelectorAll("#factoryChips .bo-chip").forEach(function(chip) {
+        chip.addEventListener("click", function() {
+            statusFilter.value = chip.getAttribute("data-value");
+            syncFactoryChips();
+            filterDevices();
+        });
+    });
+
     searchInput.addEventListener("input", filterDevices);
-    statusFilter.addEventListener("change", filterDevices);
+    statusFilter.addEventListener("change", function() {
+        syncFactoryChips();
+        filterDevices();
+    });
     dateFromInput.addEventListener("change", filterDevices);
     dateToInput.addEventListener("change", filterDevices);
 

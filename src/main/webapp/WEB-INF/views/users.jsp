@@ -1,4 +1,4 @@
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+﻿<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
 
@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${ctx}/assets/css/globals.css">
+    <link rel="stylesheet" href="${ctx}/assets/css/globals.css?v=9">
 </head>
 
 <body>
@@ -108,7 +108,9 @@
                             </c:choose>
                             <tr class="data-row"
                                 data-href="${ctx}/user?editId=${user.id}"
-                                data-filter="${statusLabel}">
+                                data-filter="${statusLabel}"
+                                data-user-id="${user.id}"
+                                data-username="<c:out value='${user.username}'/>">
                                 <td>
                                     <div class="cell-title"><c:out value="${user.name}" default="—"/></div>
                                     <div class="cell-sub">
@@ -201,101 +203,154 @@
                         <h2 id="user-drawer-title">
                             <c:out value="${editMode ? 'Edit user' : 'Add user'}"/>
                         </h2>
-                        <p>
+                        <p id="user-drawer-sub">
                             <c:choose>
-                                <c:when test="${editMode}">Update the selected user details.</c:when>
-                                <c:otherwise>Enter the details to add a new user.</c:otherwise>
+                                <c:when test="${editMode}">Work email cannot be changed. Account active suspends or restores access.</c:when>
+                                <c:otherwise>Choose the platform first. The fields below follow that choice.</c:otherwise>
                             </c:choose>
                         </p>
                     </div>
                     <a class="user-drawer-close" href="${ctx}/user" aria-label="Close">&times;</a>
                 </div>
 
-                <form id="addUserForm"
-                      method="post"
-                      action="${ctx}${editMode ? '/user/update' : '/user/add'}">
-
+                <form id="userForm" method="post" action="${ctx}${editMode ? '/user/update' : '/user/add'}" data-editing-id="${editMode ? editingUser.id : ''}" autocomplete="off" novalidate>
                     <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}">
 
+                    <div class="user-drawer-body">
                     <c:if test="${editMode}">
                         <input type="hidden" name="id" value="${editingUser.id}">
                     </c:if>
 
-                    <div class="user-field">
-                        <label for="fullName">Full name</label>
-                        <input id="fullName"
-                               name="name"
-                               type="text"
-                               placeholder="Enter full name"
-                               maxlength="100"
-                               value="<c:out value='${editingUser.name}'/>"
-                               required>
+                    <c:if test="${not editMode}">
+                        <input type="hidden" name="platform" id="platform" value="${empty platform ? 'backoffice' : platform}">
+                        <input class="user-platform-radio" type="radio" name="userPlatformUi" id="userPlatformBack" value="backoffice" ${empty platform || platform == 'backoffice' ? 'checked="checked"' : ''}>
+                        <input class="user-platform-radio" type="radio" name="userPlatformUi" id="userPlatformFactory" value="factory" ${platform == 'factory' ? 'checked="checked"' : ''}>
+                        <div class="user-platform-pick" role="group" aria-label="Platform">
+                            <label class="user-platform-card" for="userPlatformBack">
+                                <strong>Back Office</strong>
+                                <span>Signs in here with their Microsoft 365 account.</span>
+                            </label>
+                            <label class="user-platform-card" for="userPlatformFactory">
+                                <strong>Factory provision</strong>
+                                <span>Runs the Factory Desktop Tool at an assigned station.</span>
+                            </label>
+                        </div>
+                    </c:if>
+
+                    <div class="user-form-panel user-form-panel--backoffice" data-user-panel="backoffice">
+                        <div class="user-field">
+                            <label for="fullName">Full name</label>
+                            <input id="fullName" name="name" type="text" placeholder="Enter full name" autocomplete="off" value="<c:out value='${editingUser.name}'/>" class="${empty fieldErrors.fullName ? '' : 'is-invalid'}" aria-describedby="fullName-error">
+                            <span class="field-error" id="fullName-error" aria-live="polite"><c:out value="${fieldErrors.fullName}"/></span>
+                        </div>
+                        <div class="user-field">
+                            <label for="username">Username</label>
+                            <input id="username" name="username" type="text" placeholder="Enter username" maxlength="25" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" value="<c:out value='${enteredUsername != null ? enteredUsername : editingUser.username}'/>" class="${empty fieldErrors.username ? '' : 'is-invalid'}" aria-describedby="username-error">
+                            <span class="field-error" id="username-error" aria-live="polite"><c:out value="${fieldErrors.username}"/></span>
+                        </div>
+                        <div class="user-field">
+                            <label for="email">Work email</label>
+                            <input id="email" name="emailId" type="email" placeholder="name@company.com" autocomplete="off" value="<c:out value='${editingUser.emailId}'/>" ${editMode ? 'readonly' : ''} class="${empty fieldErrors.email ? '' : 'is-invalid'}" aria-describedby="email-error">
+                            <span class="field-error" id="email-error" aria-live="polite"><c:out value="${fieldErrors.email}"/></span>
+                        </div>
+                        <div class="user-field">
+                            <label for="mobile">Mobile number</label>
+                            <input id="mobile" name="mobileNumber" type="tel" placeholder="Enter mobile number" autocomplete="off" value="<c:out value='${editingUser.mobileNumber}'/>" class="${empty fieldErrors.mobile ? '' : 'is-invalid'}" aria-describedby="mobile-error">
+                            <span class="field-error" id="mobile-error" aria-live="polite"><c:out value="${fieldErrors.mobile}"/></span>
+                        </div>
+                        <div class="user-field">
+                            <label for="role">Role</label>
+                            <select id="role" name="userRole" class="${empty fieldErrors.role ? '' : 'is-invalid'}" aria-describedby="role-error">
+                                <option value="" ${empty editingUser.userRole ? 'selected' : ''}>Select role</option>
+                                <c:forEach var="role" items="${roles}">
+                                    <option value="${role.id}" <c:if test="${editMode && editingUser.userRole == role.id}">selected</c:if>>
+                                        <c:out value="${role.userRole}"/><c:if test="${role.active != 1}"> (inactive)</c:if>
+                                    </option>
+                                </c:forEach>
+                            </select>
+                            <span class="field-error" id="role-error" aria-live="polite"><c:out value="${fieldErrors.role}"/></span>
+                        </div>
+                        <c:choose>
+                            <c:when test="${editMode}">
+                                <div class="user-toggle-row">
+                                    <div>
+                                        <strong>Account active</strong>
+                                        <span>Off suspends the account.</span>
+                                    </div>
+                                    <button type="button" class="switch${editingUser.status == 1 ? ' on' : ''}" id="accountActive" aria-pressed="${editingUser.status == 1}">
+                                        <span></span>
+                                    </button>
+                                </div>
+                                <input type="hidden" id="status" name="status" value="${editingUser.status}">
+                                <span class="field-error" id="status-error" aria-live="polite"><c:out value="${fieldErrors.status}"/></span>
+                            </c:when>
+                            <c:otherwise>
+                                <input type="hidden" id="status" name="status" value="3">
+                            </c:otherwise>
+                        </c:choose>
                     </div>
 
-                    <div class="user-field">
-                        <label for="username">Username</label>
-                        <input id="username"
-                               name="username"
-                               type="text"
-                               placeholder="Enter username"
-                               maxlength="25"
-                               pattern="[A-Za-z0-9._-]{1,25}"
-                               title="Letters, numbers, dots, underscores, and hyphens, up to 25 characters"
-                               value="<c:out value='${editingUser.username}'/>"
-                               required>
-                    </div>
-
-                    <div class="user-field">
-                        <label for="emailId">Work email</label>
-                        <input id="emailId"
-                               name="emailId"
-                               type="email"
-                               placeholder="name@company.com"
-                               maxlength="150"
-                               value="<c:out value='${editingUser.emailId}'/>"
-                               required>
-                    </div>
-
-                    <div class="user-field">
-                        <label for="mobileNumber">Mobile number</label>
-                        <input id="mobileNumber"
-                               name="mobileNumber"
-                               type="tel"
-                               placeholder="Enter mobile number"
-                               pattern="[0-9]{10}"
-                               minlength="10"
-                               maxlength="10"
-                               value="${editingUser.mobileNumber}"
-                               required>
-                    </div>
-
-                    <div class="user-field">
-                        <label for="userRole">Role</label>
-                        <select id="userRole" name="userRole" required>
-                            <option value="">Select role</option>
-                            <c:forEach var="role" items="${roles}">
-                                <option value="${role.id}"
-                                    <c:if test="${role.active != 1}">data-inactive-role="true"</c:if>
-                                    <c:if test="${editMode && editingUser.userRole == role.id}">selected</c:if>>
-                                    <c:out value="${role.userRole}"/><c:if test="${role.active != 1}"> (inactive)</c:if>
-                                </option>
-                            </c:forEach>
-                        </select>
-                    </div>
-
-                    <div class="user-field">
-                        <label for="status">Status</label>
-                        <select id="status" name="status" required>
-                            <option value="1" <c:if test="${not editMode || editingUser.status == 1}">selected</c:if>>Active</option>
-                            <option value="2" <c:if test="${editMode && editingUser.status == 2}">selected</c:if>>Inactive</option>
-                            <option value="3" <c:if test="${editMode && editingUser.status == 3}">selected</c:if>>Pending</option>
-                        </select>
+                    <c:if test="${not editMode}">
+                        <div class="user-form-panel user-form-panel--factory" data-user-panel="factory">
+                            <div class="user-field">
+                                <label for="operatorName">Operator name</label>
+                                <input id="operatorName" name="operatorName" type="text" placeholder="Enter operator name" autocomplete="off" value="<c:out value='${operatorName}'/>" class="${empty fieldErrors.operatorName ? '' : 'is-invalid'}" aria-describedby="operatorName-error">
+                                <span class="field-error" id="operatorName-error" aria-live="polite"><c:out value="${fieldErrors.operatorName}"/></span>
+                            </div>
+                            <div class="user-field">
+                                <label for="operatorId">Operator ID</label>
+                                <input id="operatorId" name="operatorId" type="text" placeholder="OP-1042" autocomplete="off" value="<c:out value='${operatorId}'/>" class="${empty fieldErrors.operatorId ? '' : 'is-invalid'}" aria-describedby="operatorId-error">
+                                <span class="field-error" id="operatorId-error" aria-live="polite"><c:out value="${fieldErrors.operatorId}"/></span>
+                            </div>
+                            <div class="user-field">
+                                <label for="factoryId">Factory</label>
+                                <select id="factoryId" name="factoryId" class="${empty fieldErrors.factoryId ? '' : 'is-invalid'}" aria-describedby="factoryId-error">
+                                    <option value="" ${empty factoryId ? 'selected' : ''}>Select factory</option>
+                                    <option value="FACT-001" ${factoryId == 'FACT-001' ? 'selected' : ''}>Factory 1</option>
+                                    <option value="FACT-002" ${factoryId == 'FACT-002' ? 'selected' : ''}>Factory 2</option>
+                                </select>
+                                <span class="field-error" id="factoryId-error" aria-live="polite"><c:out value="${fieldErrors.factoryId}"/></span>
+                            </div>
+                            <div class="user-field">
+                                <label for="operatorStatus">Status</label>
+                                <select id="operatorStatus" name="operatorStatus" class="${empty fieldErrors.operatorStatus ? '' : 'is-invalid'}" aria-describedby="operatorStatus-error">
+                                    <option value="Active" ${empty operatorStatus || operatorStatus == 'Active' ? 'selected' : ''}>Active</option>
+                                    <option value="Suspended" ${operatorStatus == 'Suspended' ? 'selected' : ''}>Suspended</option>
+                                </select>
+                                <span class="field-error" id="operatorStatus-error" aria-live="polite"><c:out value="${fieldErrors.operatorStatus}"/></span>
+                            </div>
+                            <div class="user-field">
+                                <span class="user-field-label" id="stations-label">Stations</span>
+                                <div class="user-checklist" role="group" aria-labelledby="stations-label">
+                                    <label class="user-check-item">
+                                        <input type="checkbox" name="stations" value="Station 1">
+                                        Station 1
+                                    </label>
+                                    <label class="user-check-item">
+                                        <input type="checkbox" name="stations" value="Station 2" checked="checked">
+                                        Station 2
+                                    </label>
+                                    <label class="user-check-item">
+                                        <input type="checkbox" name="stations" value="Station 3">
+                                        Station 3
+                                    </label>
+                                </div>
+                                <span class="user-field-hint">Only stations enrolled for the selected factory. The station certificate stays in the station.</span>
+                                <span class="field-error" id="stations-error" aria-live="polite"><c:out value="${fieldErrors.stations}"/></span>
+                            </div>
+                            <div class="callout user-factory-note">This person does not sign in to the Back Office and is not given a Back Office role. There is no password and no factory-wipe permission on this form.</div>
+                        </div>
+                    </c:if>
                     </div>
 
                     <div class="user-drawer-foot">
                         <a class="bo-btn" href="${ctx}/user">Cancel</a>
-                        <button type="submit" class="bo-btn bo-btn-primary">
-                            <c:out value="${editMode ? 'Save changes' : 'Create user'}"/>
+                        <button type="submit" class="bo-btn bo-btn-primary" id="userSubmitBtn">
+                            <c:choose>
+                                <c:when test="${editMode}">Save changes</c:when>
+                                <c:when test="${platform == 'factory'}">Create operator</c:when>
+                                <c:otherwise>Send invite</c:otherwise>
+                            </c:choose>
                         </button>
                     </div>
                 </form>
@@ -476,6 +531,98 @@
             toggle.setAttribute("aria-expanded", "false");
         });
     });
+
+    const userForm = document.getElementById("userForm");
+    const factoryChoice = document.getElementById("userPlatformFactory");
+    const backChoice = document.getElementById("userPlatformBack");
+    const userSubmitBtn = document.getElementById("userSubmitBtn");
+    const platformInput = document.getElementById("platform");
+    if (userForm && factoryChoice && backChoice && userSubmitBtn) {
+        const setUserAction = function() {
+            const factory = factoryChoice.checked;
+            userSubmitBtn.textContent = factory ? "Create operator" : "Send invite";
+            if (platformInput) {
+                platformInput.value = factory ? "factory" : "backoffice";
+            }
+        };
+        factoryChoice.addEventListener("change", setUserAction);
+        backChoice.addEventListener("change", setUserAction);
+        setUserAction();
+    }
+
+    const usernameInput = document.getElementById("username");
+    const usernameError = document.getElementById("username-error");
+
+    function usernameTaken(value) {
+        const editingId = userForm ? (userForm.dataset.editingId || "") : "";
+        const normalized = value.trim().toLowerCase();
+        return allRows.some(function(row) {
+            const existing = (row.dataset.username || "").trim().toLowerCase();
+            if (existing === "" || existing !== normalized) {
+                return false;
+            }
+            return String(row.dataset.userId || "") !== String(editingId);
+        });
+    }
+
+    function validateUsername() {
+        if (!usernameInput) {
+            return "";
+        }
+        const value = usernameInput.value.trim();
+        if (value === "") {
+            return "Please enter a username.";
+        }
+        if (!/^[A-Za-z0-9._-]{1,25}$/.test(value)) {
+            return "Username can contain only letters, numbers, dots, underscores, and hyphens, up to 25 characters.";
+        }
+        if (usernameTaken(value)) {
+            return "A user with this username already exists.";
+        }
+        return "";
+    }
+
+    function showUsernameError(message) {
+        if (!usernameInput || !usernameError) {
+            return;
+        }
+        usernameError.textContent = message;
+        usernameInput.classList.toggle("is-invalid", message !== "");
+    }
+
+    if (usernameInput) {
+        usernameInput.addEventListener("input", function() {
+            if (usernameError && usernameError.textContent !== "") {
+                showUsernameError(validateUsername());
+            }
+        });
+    }
+
+    if (userForm) {
+        userForm.addEventListener("submit", function(event) {
+            if (factoryChoice && factoryChoice.checked) {
+                event.preventDefault();
+                return;
+            }
+            const message = validateUsername();
+            if (message !== "") {
+                event.preventDefault();
+                showUsernameError(message);
+                usernameInput.focus();
+            }
+        });
+    }
+
+    const accountActive = document.getElementById("accountActive");
+    const statusInput = document.getElementById("status");
+    if (accountActive && statusInput) {
+        accountActive.addEventListener("click", function() {
+            const on = !accountActive.classList.contains("on");
+            accountActive.classList.toggle("on", on);
+            accountActive.setAttribute("aria-pressed", on ? "true" : "false");
+            statusInput.value = on ? "1" : "2";
+        });
+    }
 
     renderUsers();
 </script>
