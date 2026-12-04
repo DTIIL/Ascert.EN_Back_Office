@@ -154,4 +154,49 @@ public class ReportController {
 
         return "report-detail";
     }
+
+    @GetMapping("/report/user")
+    public String showUserReport(Model model, HttpSession session) {
+
+        addReportDetails(
+                model,
+                session,
+                "User report",
+                "Back Office people, roles, and account status.",
+                "users",
+                reportService.getUserReport()
+        );
+
+        return "report-detail";
+    }
+
+    @GetMapping("/report/audit")
+    public String showAuditReport(Model model, HttpSession session) {
+
+        addReportDetails(
+                model,
+                session,
+                "Audit report",
+                "QDSD actions recorded on the platform.",
+                "usage",
+                reportService.getQdsdUsageReport()
+        );
+
+        return "report-detail";
+    }
+
+    @GetMapping("/report/file-download")
+    public String showFileDownloadReport(Model model, HttpSession session) {
+
+        addReportDetails(
+                model,
+                session,
+                "File downloads",
+                "Certificates downloaded on the platform.",
+                "download",
+                reportService.getDscDownloadReport()
+        );
+
+        return "report-detail";
+    }
 }

@@ -120,6 +120,12 @@
                     <strong><c:out value="${userName}"/></strong>
                     <span><c:out value="${userRole}"/></span>
                 </div>
+                <a class="account-menu-link" role="menuitem" href="${pageContext.request.contextPath}/profile">
+                    My profile
+                </a>
+                <a class="account-menu-link" role="menuitem" href="${pageContext.request.contextPath}/account">
+                    Account settings
+                </a>
                 <form method="post" action="${pageContext.request.contextPath}/logout">
                     <input type="hidden"
                            name="${_csrf.parameterName}"

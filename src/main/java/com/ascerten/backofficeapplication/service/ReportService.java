@@ -4,6 +4,7 @@ package com.ascerten.backofficeapplication.service;
 import com.ascerten.backofficeapplication.dto.QdsdReportProjection;
 import com.ascerten.backofficeapplication.dto.ReportRowProjection;
 import com.ascerten.backofficeapplication.repository.QdsdDetailsRepository;
+import com.ascerten.backofficeapplication.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -12,9 +13,13 @@ import java.util.List;
 public class ReportService {
 
     private final QdsdDetailsRepository qdsdDetailsRepository;
+    private final UserRepository userRepository;
 
-    public ReportService(QdsdDetailsRepository qdsdDetailsRepository) {
+    public ReportService(
+            QdsdDetailsRepository qdsdDetailsRepository,
+            UserRepository userRepository) {
         this.qdsdDetailsRepository = qdsdDetailsRepository;
+        this.userRepository = userRepository;
     }
 
     public List<QdsdReportProjection> getQdsdReport() {
@@ -39,5 +44,9 @@ public class ReportService {
 
     public List<ReportRowProjection> getSigningReport() {
         return qdsdDetailsRepository.findSigningReport();
+    }
+
+    public List<ReportRowProjection> getUserReport() {
+        return userRepository.findUserReport();
     }
 }

@@ -130,7 +130,9 @@ public class AuthSessionInterceptor implements HandlerInterceptor {
 
         // Allow only explicitly recognized module URLs.
         // Unknown URLs are denied by default.
-        if (module.isEmpty() && !"/logout".equals(path)) {
+        boolean personalPage = "/profile".equals(path) || "/account".equals(path);
+
+        if (module.isEmpty() && !"/logout".equals(path) && !personalPage) {
 
             response.sendRedirect(
                     request.getContextPath() + "/access-denied"

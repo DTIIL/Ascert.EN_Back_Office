@@ -4169,6 +4169,20 @@ select {
   font-weight: 400;
 }
 
+.account-menu-link {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #13173a;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.account-menu-link:hover {
+  background: #f4f6fb;
+}
+
 .account-menu form {
   margin: 4px 0 0;
   padding-top: 4px;
@@ -7578,6 +7592,20 @@ select {
   color: #5a5f7d;
   font-size: 13px;
   font-weight: 400;
+}
+
+.account-menu-link {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #13173a;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.account-menu-link:hover {
+  background: #f4f6fb;
 }
 
 .account-menu form {

@@ -128,6 +128,21 @@
 
                         </c:if>
 
+                        <c:if test="${reportType == 'users'}">
+
+                            <select id="statusFilter"
+                                    class="report-status-filter"
+                                    aria-label="Filter by account status">
+
+                                <option value="">All Statuses</option>
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                                <option value="pending">Pending</option>
+
+                            </select>
+
+                        </c:if>
+
                         <!-- QDSD Usage filter -->
                         <c:if test="${reportType == 'usage'}">
 
@@ -246,8 +261,18 @@
 
                             </c:if>
 
+                            <c:if test="${reportType == 'users'}">
+
+                                <th data-sortable="true">Name</th>
+                                <th data-sortable="true">Email</th>
+                                <th data-sortable="true">Role</th>
+                                <th data-sortable="true">Status</th>
+                                <th data-sortable="true">Created</th>
+
+                            </c:if>
+
                             <!-- Other Report Columns -->
-                            <c:if test="${reportType != 'provisioning'}">
+                            <c:if test="${reportType != 'provisioning' and reportType != 'users'}">
 
                                 <th data-sortable="true">Record ID</th>
 
@@ -350,8 +375,18 @@
 
                                 </c:if>
 
+                                <c:if test="${reportType == 'users'}">
+
+                                    <td><c:out value="${item.subscriberName}" default="—"/></td>
+                                    <td><c:out value="${item.organization}" default="—"/></td>
+                                    <td><c:out value="${item.actionName}" default="—"/></td>
+                                    <td><c:out value="${item.status}" default="—"/></td>
+                                    <td><c:out value="${item.eventDate}" default="—"/></td>
+
+                                </c:if>
+
                                 <!-- Other Report Rows -->
-                                <c:if test="${reportType != 'provisioning'}">
+                                <c:if test="${reportType != 'provisioning' and reportType != 'users'}">
 
                                     <td><c:out value="${item.recordId}" default="—"/></td>
 
@@ -686,6 +721,7 @@
             case "failure": return 5;
             case "download": return 7;
             case "signing": return 8;
+            case "users": return 4;
             default: return -1;
         }
     }
@@ -764,7 +800,9 @@
                         ? 7
                         : reportType === "download"
                             ? 6
-                            : -1;
+                            : reportType === "users"
+                                ? 3
+                                : -1;
 
                 if (statusCellIndex >= 0 && row.cells[statusCellIndex]) {
                     const statusText =
