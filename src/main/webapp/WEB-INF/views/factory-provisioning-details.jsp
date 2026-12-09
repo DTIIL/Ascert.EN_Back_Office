@@ -1,4 +1,4 @@
-﻿
+
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=8">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=16">
 
 </head>
 
@@ -75,7 +75,7 @@
 
                         <div class="summary-content">
                             <span>Factory ID</span>
-                            <span class="body-span">Not available</span>
+                            <span class="body-span">—</span>
                         </div>
 
                         <div class="summary-content">
@@ -87,9 +87,25 @@
 
                         <div class="summary-content">
                             <span>Provisioning Status</span>
-                            <span class="grid-status">
-                                <c:out value="${device.status}"/>
-                            </span>
+                            <c:choose>
+                                <c:when test="${device.status eq 'Paired'}">
+                                    <span class="status-pill tone-success">Paired</span>
+                                </c:when>
+                                <c:when test="${device.status eq 'Not Paired'}">
+                                    <span class="status-pill tone-warning">Not Paired</span>
+                                </c:when>
+                                <c:when test="${device.status eq 'Suspended'}">
+                                    <span class="status-pill tone-danger">Suspended</span>
+                                </c:when>
+                                <c:when test="${device.status eq 'Lost'}">
+                                    <span class="status-pill tone-neutral">Lost</span>
+                                </c:when>
+                                <c:otherwise>
+                                    <span class="status-pill tone-neutral">
+                                        <c:out value="${device.status}" default="—"/>
+                                    </span>
+                                </c:otherwise>
+                            </c:choose>
                         </div>
 
                     </div>
@@ -116,12 +132,12 @@
 
                             <div class="device-info-item">
                                 <span class="info-label">Factory ID</span>
-                                <span class="info-value">Not available</span>
+                                <span class="info-value">—</span>
                             </div>
 
                             <div class="device-info-item">
                                 <span class="info-label">Serial Number</span>
-                                <span class="info-value">Not available</span>
+                                <span class="info-value">—</span>
                             </div>
 
                             <div class="device-info-item">
@@ -142,7 +158,7 @@
                                 <span class="info-label">Firmware Version</span>
                                 <span class="info-value">
                                     <c:out value="${device.firmwareVersion}"
-                                           default="Not available"/>
+                                           default="—"/>
                                 </span>
                             </div>
 
@@ -165,7 +181,7 @@
                                         <c:when test="${not empty device.publicKey}">
                                             Available
                                         </c:when>
-                                        <c:otherwise>Not available</c:otherwise>
+                                        <c:otherwise>—</c:otherwise>
                                     </c:choose>
                                 </span>
                             </div>
@@ -177,7 +193,7 @@
                                         <c:when test="${not empty device.qcData}">
                                             Available
                                         </c:when>
-                                        <c:otherwise>Not available</c:otherwise>
+                                        <c:otherwise>—</c:otherwise>
                                     </c:choose>
                                 </span>
                             </div>
@@ -217,7 +233,7 @@
                     </div>
 
                     <div class="unavailable-message">
-                        Manufacturing stage history is not available in the current database.
+                        No provisioning stage history available.
                     </div>
 
                 </section>
@@ -230,7 +246,7 @@
                     </div>
 
                     <div class="unavailable-message">
-                        Manufacturing event history is not available in the current database.
+                        No provisioning event history available.
                     </div>
 
                 </section>
@@ -247,19 +263,19 @@
                         <div class="key-data-item">
                             <span class="info-label">Public Key</span>
                             <pre><c:out value="${device.publicKey}"
-                                       default="Not available"/></pre>
+                                       default="—"/></pre>
                         </div>
 
                         <div class="key-data-item">
                             <span class="info-label">Vendor Attestation</span>
                             <pre><c:out value="${device.vendorAttestation}"
-                                       default="Not available"/></pre>
+                                       default="—"/></pre>
                         </div>
 
                         <div class="key-data-item">
                             <span class="info-label">QC Data</span>
                             <pre><c:out value="${device.qcData}"
-                                       default="Not available"/></pre>
+                                       default="—"/></pre>
                         </div>
 
                     </div>

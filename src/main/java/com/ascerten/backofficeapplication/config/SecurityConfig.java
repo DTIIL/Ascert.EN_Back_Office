@@ -58,6 +58,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/",
                                 "/login",
+                                "/health",
                                 "/access-denied",
                                 "/css/**",
                                 "/js/**",

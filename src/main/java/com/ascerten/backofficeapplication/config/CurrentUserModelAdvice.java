@@ -1,5 +1,6 @@
 package com.ascerten.backofficeapplication.config;
 
+import com.ascerten.backofficeapplication.repository.UserRepository;
 import com.ascerten.backofficeapplication.service.RoleAccessService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,9 +14,13 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 public class CurrentUserModelAdvice {
 
     private final RoleAccessService roleAccessService;
+    private final UserRepository userRepository;
 
-    public CurrentUserModelAdvice(RoleAccessService roleAccessService) {
+    public CurrentUserModelAdvice(
+            RoleAccessService roleAccessService,
+            UserRepository userRepository) {
         this.roleAccessService = roleAccessService;
+        this.userRepository = userRepository;
     }
 
     @ModelAttribute
@@ -39,6 +44,7 @@ public class CurrentUserModelAdvice {
                 session.getAttribute("loggedInUserName")
         );
         model.addAttribute("userRole", roleName);
+        model.addAttribute("userEmail", emailFor(session.getAttribute("loggedInUserId")));
 
         model.addAttribute(
                 "canDashboard",
@@ -71,5 +77,20 @@ public class CurrentUserModelAdvice {
         roleAccessService.moduleForPath(path).ifPresent(module ->
                 model.addAttribute("activeModule", module.name())
         );
+    }
+
+    private String emailFor(Object userId) {
+        Long id = null;
+        if (userId instanceof Long value) {
+            id = value;
+        } else if (userId instanceof Number value) {
+            id = value.longValue();
+        }
+        if (id == null) {
+            return "";
+        }
+        return userRepository.findById(id)
+                .map(user -> user.getEmailId() == null ? "" : user.getEmailId())
+                .orElse("");
     }
 }

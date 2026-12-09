@@ -13,10 +13,10 @@
                    class="sidenav-link${activeModule eq 'DASHBOARD' ? ' active' : ''}"
                    <c:if test="${activeModule eq 'DASHBOARD'}">aria-current="page"</c:if>>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="3" y="3" width="8" height="8" rx="1.5"/>
-                        <rect x="13" y="3" width="8" height="5" rx="1.5"/>
-                        <rect x="13" y="10" width="8" height="11" rx="1.5"/>
-                        <rect x="3" y="13" width="8" height="8" rx="1.5"/>
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
                     </svg>
                     <span>Dashboard</span>
                 </a>
@@ -29,8 +29,10 @@
                    class="sidenav-link${activeModule eq 'QDSD_MANAGER' ? ' active' : ''}"
                    <c:if test="${activeModule eq 'QDSD_MANAGER'}">aria-current="page"</c:if>>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="6" y="3" width="12" height="18" rx="2"/>
-                        <path d="M10 7h4M10 11h4M10 15h2"/>
+                        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>
+                        <path d="M14 3v5h5"/>
+                        <path d="M9 15.5 14 10.5"/>
+                        <path d="M11 10.5h3v3"/>
                     </svg>
                     <span>QDSD Manager</span>
                 </a>
@@ -43,8 +45,8 @@
                    class="sidenav-link${activeModule eq 'FACTORY_PROVISIONING' ? ' active' : ''}"
                    <c:if test="${activeModule eq 'FACTORY_PROVISIONING'}">aria-current="page"</c:if>>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M3 20V10l5 3V10l5 3V8l8 4v8H3z"/>
-                        <path d="M7 20v-3h3v3M14 20v-3h3v3"/>
+                        <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+                        <path d="M17 18h1M12 18h1M7 18h1"/>
                     </svg>
                     <span>Factory provisioning</span>
                 </a>
@@ -57,10 +59,8 @@
                    class="sidenav-link${activeModule eq 'USERS' ? ' active' : ''}"
                    <c:if test="${activeModule eq 'USERS'}">aria-current="page"</c:if>>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="9" cy="8" r="3"/>
-                        <path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/>
-                        <circle cx="17" cy="9" r="2.2"/>
-                        <path d="M16.2 14.6c2 .4 3.5 1.6 4.3 4.4"/>
+                        <circle cx="12" cy="8" r="4"/>
+                        <path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/>
                     </svg>
                     <span>Users</span>
                 </a>
@@ -73,22 +73,24 @@
                    class="sidenav-link${activeModule eq 'REPORTS' ? ' active' : ''}"
                    <c:if test="${activeModule eq 'REPORTS'}">aria-current="page"</c:if>>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M6 3h8l4 4v14H6z"/>
-                        <path d="M14 3v5h5M9 13h6M9 17h4"/>
+                        <rect x="8" y="2" width="8" height="4" rx="1"/>
+                        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                        <path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>
                     </svg>
                     <span>Reports</span>
                 </a>
             </li>
         </c:if>
 
-        <c:if test="${canSettings}">
+        <%-- Settings remains available in code. The link is hidden until organisation settings are ready. --%>
+        <c:if test="${canSettings and false}">
             <li>
                 <a href="${pageContext.request.contextPath}/settings"
                    class="sidenav-link${activeModule eq 'SETTINGS' ? ' active' : ''}"
                    <c:if test="${activeModule eq 'SETTINGS'}">aria-current="page"</c:if>>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
                         <circle cx="12" cy="12" r="3"/>
-                        <path d="M12 3.5v2.2M12 18.3v2.2M4.8 6.2l1.6 1.6M17.6 16.2l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.8 17.8l1.6-1.6M17.6 7.8l1.6-1.6"/>
                     </svg>
                     <span>Settings</span>
                 </a>
@@ -118,19 +120,22 @@
             <div class="logout-container account-menu" id="logoutMenu" hidden role="menu">
                 <div class="account-menu-head">
                     <strong><c:out value="${userName}"/></strong>
-                    <span><c:out value="${userRole}"/></span>
+                    <span><c:out value="${userEmail}"/></span>
                 </div>
                 <a class="account-menu-link" role="menuitem" href="${pageContext.request.contextPath}/profile">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 19.2c.7-3.2 3-4.7 6.5-4.7s5.8 1.5 6.5 4.7"/></svg>
                     My profile
                 </a>
                 <a class="account-menu-link" role="menuitem" href="${pageContext.request.contextPath}/account">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M4.8 6.2l1.6 1.6M17.6 16.2l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.8 17.8l1.6-1.6M17.6 7.8l1.6-1.6"/></svg>
                     Account settings
                 </a>
                 <form method="post" action="${pageContext.request.contextPath}/logout">
                     <input type="hidden"
                            name="${_csrf.parameterName}"
                            value="${_csrf.token}">
-                    <button type="submit" class="logout-btn-minimal" role="menuitem">
+                    <button type="submit" class="account-menu-link is-danger" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7V5.5A1.5 1.5 0 0 1 11.5 4h7A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 10 18.5V17"/><path d="M4 12h10M11 8l4 4-4 4"/></svg>
                         Sign out
                     </button>
                 </form>

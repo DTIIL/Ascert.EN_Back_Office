@@ -1,4 +1,4 @@
-﻿<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 
@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=8">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=16">
 
 
     <style>
@@ -340,38 +340,40 @@
                                 <!-- Provisioning Rows -->
                                 <c:if test="${reportType == 'provisioning'}">
 
-                                    <td><c:out value="${item.qdsdId}" default="-"/></td>
-                                    <td><c:out value="${item.deviceId}" default="-"/></td>
-                                    <td><c:out value="${item.deviceModel}" default="-"/></td>
-                                    <td><c:out value="${item.lifecycle}" default="-"/></td>
+                                    <td><c:out value="${item.qdsdId}" default="—"/></td>
+                                    <td><c:out value="${item.deviceId}" default="—"/></td>
+                                    <td><c:out value="${item.deviceModel}" default="—"/></td>
+                                    <td><c:out value="${item.lifecycle}" default="—"/></td>
 
                                     <td>
                                         <c:choose>
 
                                             <c:when test="${item.qdsdStatus eq 'Paired'}">
-                                                <span class="report-status">Paired</span>
+                                                <span class="status-pill tone-success">Paired</span>
                                             </c:when>
 
                                             <c:when test="${item.qdsdStatus eq 'Not Paired'}">
-                                                <span class="report-status warning">Not Paired</span>
+                                                <span class="status-pill tone-warning">Not Paired</span>
                                             </c:when>
 
                                             <c:when test="${item.qdsdStatus eq 'Suspended'}">
-                                                <span class="report-status danger">Suspended</span>
+                                                <span class="status-pill tone-danger">Suspended</span>
                                             </c:when>
 
                                             <c:when test="${item.qdsdStatus eq 'Lost'}">
-                                                <span class="report-status neutral">Lost</span>
+                                                <span class="status-pill tone-neutral">Lost</span>
                                             </c:when>
 
                                             <c:otherwise>
-                                                <c:out value="${item.qdsdStatus}" default="-"/>
+                                                <span class="status-pill tone-neutral">
+                                                    <c:out value="${item.qdsdStatus}" default="—"/>
+                                                </span>
                                             </c:otherwise>
 
                                         </c:choose>
                                     </td>
 
-                                    <td><c:out value="${item.lastUpdate}" default="-"/></td>
+                                    <td><c:out value="${item.lastUpdate}" default="—"/></td>
 
                                 </c:if>
 
@@ -380,7 +382,23 @@
                                     <td><c:out value="${item.subscriberName}" default="—"/></td>
                                     <td><c:out value="${item.organization}" default="—"/></td>
                                     <td><c:out value="${item.actionName}" default="—"/></td>
-                                    <td><c:out value="${item.status}" default="—"/></td>
+                                    <td>
+                                        <c:choose>
+                                            <c:when test="${item.status eq 'Active' or item.status eq 'Success' or item.status eq 'Downloaded' or item.status eq 'Paired'}">
+                                                <span class="status-pill tone-success"><c:out value="${item.status}"/></span>
+                                            </c:when>
+                                            <c:when test="${item.status eq 'Pending' or item.status eq 'Not Paired' or item.status eq 'Waiting for DSC'}">
+                                                <span class="status-pill tone-warning"><c:out value="${item.status}"/></span>
+                                            </c:when>
+                                            <c:when test="${item.status eq 'Suspended' or item.status eq 'Failed' or item.status eq 'Error' or item.status eq 'Revoked' or item.status eq 'Download Failed'}">
+                                                <span class="status-pill tone-danger"><c:out value="${item.status}"/></span>
+                                            </c:when>
+                                            <c:when test="${empty item.status}">—</c:when>
+                                            <c:otherwise>
+                                                <span class="status-pill tone-neutral"><c:out value="${item.status}"/></span>
+                                            </c:otherwise>
+                                        </c:choose>
+                                    </td>
                                     <td><c:out value="${item.eventDate}" default="—"/></td>
 
                                 </c:if>
@@ -407,27 +425,27 @@
                                             <td>
                                                 <c:choose>
                                                     <c:when test="${item.actionName eq 'Document Signed'}">
-                                                        <span class="action-badge action-success">
+                                                        <span class="status-pill tone-success">
                                                             <c:out value="${item.actionName}"/>
                                                         </span>
                                                     </c:when>
                                                     <c:when test="${item.actionName eq 'DSC Download Approval Requested'}">
-                                                        <span class="action-badge action-pending">
+                                                        <span class="status-pill tone-warning">
                                                             <c:out value="${item.actionName}"/>
                                                         </span>
                                                     </c:when>
                                                     <c:when test="${item.actionName eq 'DSC Download Failed' or item.actionName eq 'Signing Failed'}">
-                                                        <span class="action-badge action-failed">
+                                                        <span class="status-pill tone-danger">
                                                             <c:out value="${item.actionName}"/>
                                                         </span>
                                                     </c:when>
                                                     <c:when test="${item.actionName eq 'QDSD Paired'}">
-                                                        <span class="action-badge action-paired">
+                                                        <span class="status-pill tone-success">
                                                             <c:out value="${item.actionName}"/>
                                                         </span>
                                                     </c:when>
                                                     <c:otherwise>
-                                                        <span class="action-badge action-default">
+                                                        <span class="status-pill tone-neutral">
                                                             <c:out value="${item.actionName}" default="—"/>
                                                         </span>
                                                     </c:otherwise>
@@ -446,13 +464,13 @@
                                             <td>
                                                 <c:choose>
                                                     <c:when test="${item.status eq 'Active'}">
-                                                        <span class="report-status">Active</span>
+                                                        <span class="status-pill tone-success">Active</span>
                                                     </c:when>
                                                     <c:when test="${item.status eq 'Revoked'}">
-                                                        <span class="report-status danger">Revoked</span>
+                                                        <span class="status-pill tone-danger">Revoked</span>
                                                     </c:when>
                                                     <c:otherwise>
-                                                        <span class="report-status neutral">
+                                                        <span class="status-pill tone-neutral">
                                                             <c:out value="${item.status}" default="—"/>
                                                         </span>
                                                     </c:otherwise>
@@ -467,7 +485,7 @@
                                         <c:when test="${reportType == 'failure'}">
 
                                             <td>
-                                                <span class="report-status danger">
+                                                <span class="status-pill tone-danger">
                                                     <c:out value="${item.actionName}" default="Failure event"/>
                                                 </span>
                                             </td>
@@ -486,13 +504,13 @@
                                             <td>
                                                 <c:choose>
                                                     <c:when test="${item.status eq 'Downloaded'}">
-                                                        <span class="report-status">Downloaded</span>
+                                                        <span class="status-pill tone-success">Downloaded</span>
                                                     </c:when>
                                                     <c:when test="${item.status eq 'Download Failed'}">
-                                                        <span class="report-status danger">Download Failed</span>
+                                                        <span class="status-pill tone-danger">Download Failed</span>
                                                     </c:when>
                                                     <c:otherwise>
-                                                        <span class="report-status neutral">
+                                                        <span class="status-pill tone-neutral">
                                                             <c:out value="${item.status}" default="—"/>
                                                         </span>
                                                     </c:otherwise>
@@ -518,22 +536,22 @@
 
                                                     <%-- Success --%>
                                                     <c:when test="${item.status eq '23'}">
-                                                        <span class="report-status"><c:out value="${signingLabel}"/></span>
+                                                        <span class="status-pill tone-success"><c:out value="${signingLabel}"/></span>
                                                     </c:when>
 
                                                     <%-- Failed, Declined --%>
                                                     <c:when test="${item.status eq '24' or item.status eq '21'}">
-                                                        <span class="report-status danger"><c:out value="${signingLabel}"/></span>
+                                                        <span class="status-pill tone-danger"><c:out value="${signingLabel}"/></span>
                                                     </c:when>
 
                                                     <%-- Expired, Completion Unconfirmed --%>
                                                     <c:when test="${item.status eq '25' or item.status eq '26'}">
-                                                        <span class="report-status warning"><c:out value="${signingLabel}"/></span>
+                                                        <span class="status-pill tone-warning"><c:out value="${signingLabel}"/></span>
                                                     </c:when>
 
                                                     <%-- Requested, Approved, Started, or an unknown code --%>
                                                     <c:otherwise>
-                                                        <span class="report-status neutral">
+                                                        <span class="status-pill tone-neutral">
                                                             <c:out value="${empty signingLabel ? item.status : signingLabel}" default="—"/>
                                                         </span>
                                                     </c:otherwise>
@@ -569,50 +587,20 @@
 
                 </div>
 
-                <!-- Pagination -->
-                <div class="report-pagination" id="reportPagination">
+                <div class="grid-pager users-pagination" id="reportPagination">
 
-                    <div class="pagination-size">
-                        <label for="pageSize">Page Size:</label>
-
-                        <select id="pageSize">
-                            <option value="10" selected>10</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                        </select>
+                    <div class="pagination-left">
+                        <label class="pager-size" for="pageSize">Rows
+                            <select id="pageSize" class="grid-page-size">
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                            </select>
+                        </label>
+                        <span class="grid-pager-info" id="recordRange">Showing 0 of 0 records</span>
                     </div>
 
-                    <span id="recordRange">0 to 0 of 0</span>
-
-                    <div class="pagination-controls">
-
-                        <button type="button" id="firstPage"
-                                title="First page" aria-label="First page">
-                            &laquo;
-                        </button>
-
-                        <button type="button" id="previousPage"
-                                title="Previous page" aria-label="Previous page">
-                            &lsaquo;
-                        </button>
-
-                        <div class="pagination-page">
-                            <span id="currentPage">1</span>
-                            <span style="border:none;">of</span>
-                            <span id="totalPages">1</span>
-                        </div>
-
-                        <button type="button" id="nextPage"
-                                title="Next page" aria-label="Next page">
-                            &rsaquo;
-                        </button>
-
-                        <button type="button" id="lastPage"
-                                title="Last page" aria-label="Last page">
-                            &raquo;
-                        </button>
-
-                    </div>
+                    <nav class="page-nav" id="pageNav" aria-label="Pagination"></nav>
 
                 </div>
 
@@ -622,6 +610,7 @@
 </section>
 
 <script src="${pageContext.request.contextPath}/js/report-dates.js"></script>
+<script src="${pageContext.request.contextPath}/js/table-pager.js"></script>
 
 <script>
 
@@ -651,15 +640,7 @@
 
     const pageSizeSelect = document.getElementById("pageSize");
     const recordRange = document.getElementById("recordRange");
-    const currentPageDisplay = document.getElementById("currentPage");
-    const totalPagesDisplay = document.getElementById("totalPages");
-
-    const firstPageButton = document.getElementById("firstPage");
-    const previousPageButton = document.getElementById("previousPage");
-    const nextPageButton = document.getElementById("nextPage");
-    const lastPageButton = document.getElementById("lastPage");
-
-    const pagination = document.getElementById("reportPagination");
+    const pageNav = document.getElementById("pageNav");
 
     const statusFilter = document.getElementById("statusFilter");
     const actionFilter = document.getElementById("actionFilter");
@@ -925,11 +906,9 @@
     function renderTable() {
 
         const totalRecords = filteredRows.length;
-        const totalPages = Math.ceil(totalRecords / pageSize);
+        const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize) || 1);
 
-        currentPage = totalPages === 0
-            ? 1
-            : Math.min(currentPage, totalPages);
+        currentPage = Math.min(Math.max(currentPage, 1), totalPages);
 
         const startIndex = (currentPage - 1) * pageSize;
 
@@ -948,63 +927,27 @@
 
         totalRecordsDisplay.textContent = totalRecords;
 
-        recordRange.textContent = totalRecords === 0
-            ? "0 to 0 of 0"
-            : (startIndex + 1) + " to " + endIndex + " of " + totalRecords;
+        recordRange.textContent = window.TablePager.showing(
+            totalRecords === 0 ? 0 : startIndex + 1,
+            endIndex,
+            totalRecords
+        );
+        window.TablePager.render(pageNav, currentPage, totalRecords === 0 ? 1 : totalPages, function (page) {
+            currentPage = page;
+            renderTable();
+        });
 
-        currentPageDisplay.textContent = currentPage;
-        totalPagesDisplay.textContent = totalPages;
+        const emptyCell = noRecordsRow.querySelector("td");
+        if (emptyCell) {
+            emptyCell.textContent = allRows.length === 0
+                ? "No report records found."
+                : "No report records match the current search or filters.";
+        }
 
         noRecordsRow.style.display =
             totalRecords === 0 ? "" : "none";
-
-        firstPageButton.disabled =
-            currentPage === 1 || totalRecords === 0;
-
-        previousPageButton.disabled =
-            currentPage === 1 || totalRecords === 0;
-
-        nextPageButton.disabled =
-            currentPage === totalPages || totalRecords === 0;
-
-        lastPageButton.disabled =
-            currentPage === totalPages || totalRecords === 0;
-
-        pagination.style.display =
-            totalRecords === 0 ? "none" : "flex";
     }
 
-
-    // Pagination events
-    firstPageButton.addEventListener("click", function() {
-        currentPage = 1;
-        renderTable();
-    });
-
-    previousPageButton.addEventListener("click", function() {
-        if (currentPage > 1) {
-            currentPage--;
-            renderTable();
-        }
-    });
-
-    nextPageButton.addEventListener("click", function() {
-
-        const totalPages = Math.ceil(filteredRows.length / pageSize);
-
-        if (currentPage < totalPages) {
-            currentPage++;
-            renderTable();
-        }
-    });
-
-    lastPageButton.addEventListener("click", function() {
-
-        const totalPages = Math.ceil(filteredRows.length / pageSize);
-
-        currentPage = Math.max(1, totalPages);
-        renderTable();
-    });
 
     pageSizeSelect.addEventListener("change", function() {
         pageSize = Number(this.value);

@@ -21,6 +21,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                         "/",
                         "/login",
+                        "/health",
                         "/logout",
                         "/access-denied",
                         "/oauth2/**",

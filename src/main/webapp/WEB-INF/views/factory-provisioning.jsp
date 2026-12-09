@@ -1,4 +1,4 @@
-﻿<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=8">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=16">
 
     <style>
         .factory-status-filter {
@@ -167,9 +167,9 @@
                                             </span>
                                         </td>
 
-                                        <td class="factory-unavailable">Not available</td>
+                                        <td>—</td>
 
-                                        <td class="factory-unavailable">Not available</td>
+                                        <td>—</td>
 
                                         <td>
                                             <c:out value="${device.lifecycle}"/>
@@ -178,24 +178,24 @@
                                        <td>
                                            <c:choose>
                                                <c:when test="${device.status eq 'Paired'}">
-                                                   <span class="grid-status status-paired">Paired</span>
+                                                   <span class="status-pill tone-success">Paired</span>
                                                </c:when>
 
                                                <c:when test="${device.status eq 'Not Paired'}">
-                                                   <span class="grid-status status-not-paired">Not Paired</span>
+                                                   <span class="status-pill tone-warning">Not Paired</span>
                                                </c:when>
 
                                                <c:when test="${device.status eq 'Suspended'}">
-                                                   <span class="grid-status status-suspended">Suspended</span>
+                                                   <span class="status-pill tone-danger">Suspended</span>
                                                </c:when>
 
                                                <c:when test="${device.status eq 'Lost'}">
-                                                   <span class="grid-status status-lost">Lost</span>
+                                                   <span class="status-pill tone-neutral">Lost</span>
                                                </c:when>
 
                                                <c:otherwise>
-                                                   <span class="grid-status">
-                                                       <c:out value="${device.status}"/>
+                                                   <span class="status-pill tone-neutral">
+                                                       <c:out value="${device.status}" default="—"/>
                                                    </span>
                                                </c:otherwise>
                                            </c:choose>
@@ -242,52 +242,20 @@
 
                     </div>
 
-                    <!-- Pagination -->
-                    <div class="factory-pagination">
+                    <div class="grid-pager users-pagination">
 
-                        <div class="page-size-control">
-
-                            <label for="pageSize">Page Size:</label>
-
-                            <select id="pageSize">
-                                <option value="10" selected>10</option>
-                                <option value="25">25</option>
-                                <option value="50">50</option>
-                            </select>
-
+                        <div class="pagination-left">
+                            <label class="pager-size" for="pageSize">Rows
+                                <select id="pageSize" class="grid-page-size">
+                                    <option value="10" selected>10</option>
+                                    <option value="25">25</option>
+                                    <option value="50">50</option>
+                                </select>
+                            </label>
+                            <span class="grid-pager-info" id="paginationInfo">Showing 0 of 0 records</span>
                         </div>
 
-                        <span id="paginationInfo">0 records</span>
-
-                        <div class="pagination-buttons">
-
-                            <button type="button"
-                                    id="firstPage"
-                                    title="First page">
-                                |&lt;
-                            </button>
-
-                            <button type="button"
-                                    id="previousPage"
-                                    title="Previous page">
-                                &lt;
-                            </button>
-
-                            <span id="pageNumber">Page 0 of 0</span>
-
-                            <button type="button"
-                                    id="nextPage"
-                                    title="Next page">
-                                &gt;
-                            </button>
-
-                            <button type="button"
-                                    id="lastPage"
-                                    title="Last page">
-                                &gt;|
-                            </button>
-
-                        </div>
+                        <nav class="page-nav" id="pageNav" aria-label="Pagination"></nav>
 
                     </div>
 
@@ -298,6 +266,7 @@
         </main>
 </section>
 
+<script src="${pageContext.request.contextPath}/js/table-pager.js"></script>
 <script>
 
 // User menu
@@ -365,14 +334,8 @@ function parseEpochDate(rawDate) {
     );
 
     const pageSizeSelect = document.getElementById("pageSize");
-
-    const firstButton = document.getElementById("firstPage");
-    const previousButton = document.getElementById("previousPage");
-    const nextButton = document.getElementById("nextPage");
-    const lastButton = document.getElementById("lastPage");
-
     const paginationInfo = document.getElementById("paginationInfo");
-    const pageNumber = document.getElementById("pageNumber");
+    const pageNav = document.getElementById("pageNav");
 
     const emptyMessage = document.getElementById("emptyMessage");
 
@@ -384,16 +347,9 @@ function parseEpochDate(rawDate) {
     function renderTable() {
 
         const totalRecords = filteredRows.length;
-        const totalPages = Math.ceil(totalRecords / pageSize);
+        const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize) || 1);
 
-        if (totalPages === 0) {
-            currentPage = 1;
-        } else {
-            currentPage = Math.max(
-                1,
-                Math.min(currentPage, totalPages)
-            );
-        }
+        currentPage = Math.min(Math.max(currentPage, 1), totalPages);
 
         rows.forEach(function(row) {
             row.style.display = "none";
@@ -412,26 +368,19 @@ function parseEpochDate(rawDate) {
 
         emptyMessage.style.display =
             totalRecords === 0 ? "block" : "none";
+        emptyMessage.textContent = rows.length === 0
+            ? "No devices found."
+            : "No devices match the current search or filters.";
 
-        if (totalRecords === 0) {
-            paginationInfo.textContent = "0 records";
-        } else {
-            paginationInfo.textContent =
-                (startIndex + 1) + " to " +
-                endIndex + " of " +
-                totalRecords;
-        }
-
-        pageNumber.textContent =
-            "Page " +
-            (totalPages === 0 ? 0 : currentPage) +
-            " of " +
-            totalPages;
-
-        firstButton.disabled = currentPage <= 1;
-        previousButton.disabled = currentPage <= 1;
-        nextButton.disabled = currentPage >= totalPages;
-        lastButton.disabled = currentPage >= totalPages;
+        paginationInfo.textContent = window.TablePager.showing(
+            totalRecords === 0 ? 0 : startIndex + 1,
+            endIndex,
+            totalRecords
+        );
+        window.TablePager.render(pageNav, currentPage, totalRecords === 0 ? 1 : totalPages, function (page) {
+            currentPage = page;
+            renderTable();
+        });
     }
 
     // Convert the record timestamp (epoch milliseconds) to YYYY-MM-DD in India time.
@@ -535,44 +484,6 @@ function parseEpochDate(rawDate) {
 
         pageSize = Number(this.value);
         currentPage = 1;
-
-        renderTable();
-    });
-
-    // First page
-    firstButton.addEventListener("click", function() {
-        currentPage = 1;
-        renderTable();
-    });
-
-    // Previous page
-    previousButton.addEventListener("click", function() {
-
-        if (currentPage > 1) {
-            currentPage--;
-            renderTable();
-        }
-    });
-
-    // Next page
-    nextButton.addEventListener("click", function() {
-
-        const totalPages = Math.ceil(
-            filteredRows.length / pageSize
-        );
-
-        if (currentPage < totalPages) {
-            currentPage++;
-            renderTable();
-        }
-    });
-
-    // Last page
-    lastButton.addEventListener("click", function() {
-
-        currentPage = Math.ceil(
-            filteredRows.length / pageSize
-        );
 
         renderTable();
     });

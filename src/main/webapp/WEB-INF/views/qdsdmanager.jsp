@@ -1,4 +1,4 @@
-﻿<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
 
@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=8">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=16">
 
 
     <style>
@@ -374,7 +374,12 @@
 
                                         <tr>
                                             <td colspan="9" class="qdsd-empty">
-                                                No QDSD records found.
+                                                <c:choose>
+                                                    <c:when test="${not empty searchTerm or not empty selectedPairingStatus or not empty selectedDownloadStatus or not empty selectedQdsdStatus or not empty fromDate or not empty toDate}">
+                                                        No QDSD records match the current search or filters.
+                                                    </c:when>
+                                                    <c:otherwise>No QDSD records found.</c:otherwise>
+                                                </c:choose>
                                             </td>
                                         </tr>
 
@@ -388,164 +393,33 @@
 
                     </div>
 
-                    <!-- Pagination -->
-                    <c:if test="${totalPages > 0}">
-                        <div class="qdsd-pagination">
+                    <c:set var="pagerPages" value="${totalPages > 0 ? totalPages : 1}"/>
+                    <c:set var="rangeStart" value="${(currentPage - 1) * pageSize + 1}"/>
+                    <c:set var="rangeEnd" value="${currentPage * pageSize > totalRecords ? totalRecords : currentPage * pageSize}"/>
+                        <div class="grid-pager users-pagination">
 
-                            <div class="qdsd-page-size">
-                                <label for="qdsdPageSize">Page Size:</label>
-                                <select id="qdsdPageSize">
-                                    <c:forEach var="sizeOption" items="${pageSizeOptions}">
-                                        <option value="${sizeOption}" ${sizeOption == pageSize ? 'selected' : ''}>${sizeOption}</option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-
-                            <span class="qdsd-pagination-info">
+                            <div class="pagination-left">
+                                <label class="pager-size" for="pageSize">Rows
+                                    <select id="pageSize" class="grid-page-size">
+                                        <c:forEach var="sizeOption" items="${pageSizeOptions}">
+                                            <option value="${sizeOption}" ${sizeOption == pageSize ? 'selected' : ''}>${sizeOption}</option>
+                                        </c:forEach>
+                                    </select>
+                                </label>
+                            <span class="grid-pager-info" id="recordInfo">
                                 <c:choose>
                                     <c:when test="${totalRecords > 0}">
-                                        <c:out value="${(currentPage - 1) * pageSize + 1}"/> to
-                                        <c:out value="${currentPage * pageSize > totalRecords ? totalRecords : currentPage * pageSize}"/> of
-                                        <c:out value="${totalRecords}"/>
+                                        Showing <c:out value="${rangeStart}"/>–<c:out value="${rangeEnd}"/> of <c:out value="${totalRecords}"/> records
                                     </c:when>
-                                    <c:otherwise>0 to 0 of 0</c:otherwise>
+                                    <c:otherwise>Showing 0 of 0 records</c:otherwise>
                                 </c:choose>
                             </span>
-
-                            <div class="qdsd-pagination-actions">
-
-                                <c:url var="firstPageUrl" value="/qdsdmanager">
-                                    <c:param name="page" value="1"/>
-                                    <c:param name="search" value="${searchTerm}"/>
-                                    <c:param name="size" value="${pageSize}"/>
-                                    <c:if test="${not empty fromDate}">
-                                        <c:param name="fromDate" value="${fromDate}"/>
-                                    </c:if>
-                                    <c:if test="${not empty toDate}">
-                                        <c:param name="toDate" value="${toDate}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedPairingStatus}">
-                                        <c:param name="pairingStatus" value="${selectedPairingStatus}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedDownloadStatus}">
-                                        <c:param name="downloadStatus" value="${selectedDownloadStatus}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedQdsdStatus}">
-                                        <c:param name="qdsdStatus" value="${selectedQdsdStatus}"/>
-                                    </c:if>
-                                </c:url>
-                                <c:choose>
-                                    <c:when test="${currentPage <= 1}">
-                                        <span class="pagination-link disabled" aria-disabled="true"
-                                              aria-label="First page" title="First page">|&lt;</span>
-                                    </c:when>
-                                    <c:otherwise>
-                                        <a class="pagination-link"
-                                           href="${firstPageUrl}" aria-label="First page" title="First page">|&lt;</a>
-                                    </c:otherwise>
-                                </c:choose>
-
-                                <c:url var="previousUrl" value="/qdsdmanager">
-                                    <c:param name="page" value="${currentPage > 1 ? currentPage - 1 : 1}"/>
-                                    <c:param name="search" value="${searchTerm}"/>
-                                    <c:param name="size" value="${pageSize}"/>
-                                    <c:if test="${not empty fromDate}">
-                                        <c:param name="fromDate" value="${fromDate}"/>
-                                    </c:if>
-                                    <c:if test="${not empty toDate}">
-                                        <c:param name="toDate" value="${toDate}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedPairingStatus}">
-                                        <c:param name="pairingStatus" value="${selectedPairingStatus}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedDownloadStatus}">
-                                        <c:param name="downloadStatus" value="${selectedDownloadStatus}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedQdsdStatus}">
-                                        <c:param name="qdsdStatus" value="${selectedQdsdStatus}"/>
-                                    </c:if>
-                                </c:url>
-                                <c:choose>
-                                    <c:when test="${currentPage <= 1}">
-                                        <span class="pagination-link disabled" aria-disabled="true"
-                                              aria-label="Previous page" title="Previous page">&lt;</span>
-                                    </c:when>
-                                    <c:otherwise>
-                                        <a class="pagination-link"
-                                           href="${previousUrl}" aria-label="Previous page" title="Previous page">&lt;</a>
-                                    </c:otherwise>
-                                </c:choose>
-
-                                <span class="qdsd-current-page">
-                                    Page <c:out value="${currentPage}"/> of <c:out value="${totalPages}"/>
-                                </span>
-
-                                <c:url var="nextUrl" value="/qdsdmanager">
-                                    <c:param name="page" value="${currentPage < totalPages ? currentPage + 1 : totalPages}"/>
-                                    <c:param name="search" value="${searchTerm}"/>
-                                    <c:param name="size" value="${pageSize}"/>
-                                    <c:if test="${not empty fromDate}">
-                                        <c:param name="fromDate" value="${fromDate}"/>
-                                    </c:if>
-                                    <c:if test="${not empty toDate}">
-                                        <c:param name="toDate" value="${toDate}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedPairingStatus}">
-                                        <c:param name="pairingStatus" value="${selectedPairingStatus}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedDownloadStatus}">
-                                        <c:param name="downloadStatus" value="${selectedDownloadStatus}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedQdsdStatus}">
-                                        <c:param name="qdsdStatus" value="${selectedQdsdStatus}"/>
-                                    </c:if>
-                                </c:url>
-                                <c:choose>
-                                    <c:when test="${currentPage >= totalPages}">
-                                        <span class="pagination-link disabled" aria-disabled="true"
-                                              aria-label="Next page" title="Next page">&gt;</span>
-                                    </c:when>
-                                    <c:otherwise>
-                                        <a class="pagination-link"
-                                           href="${nextUrl}" aria-label="Next page" title="Next page">&gt;</a>
-                                    </c:otherwise>
-                                </c:choose>
-
-                                <c:url var="lastPageUrl" value="/qdsdmanager">
-                                    <c:param name="page" value="${totalPages}"/>
-                                    <c:param name="search" value="${searchTerm}"/>
-                                    <c:param name="size" value="${pageSize}"/>
-                                    <c:if test="${not empty fromDate}">
-                                        <c:param name="fromDate" value="${fromDate}"/>
-                                    </c:if>
-                                    <c:if test="${not empty toDate}">
-                                        <c:param name="toDate" value="${toDate}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedPairingStatus}">
-                                        <c:param name="pairingStatus" value="${selectedPairingStatus}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedDownloadStatus}">
-                                        <c:param name="downloadStatus" value="${selectedDownloadStatus}"/>
-                                    </c:if>
-                                    <c:if test="${not empty selectedQdsdStatus}">
-                                        <c:param name="qdsdStatus" value="${selectedQdsdStatus}"/>
-                                    </c:if>
-                                </c:url>
-                                <c:choose>
-                                    <c:when test="${currentPage >= totalPages}">
-                                        <span class="pagination-link disabled" aria-disabled="true"
-                                              aria-label="Last page" title="Last page">&gt;|</span>
-                                    </c:when>
-                                    <c:otherwise>
-                                        <a class="pagination-link"
-                                           href="${lastPageUrl}" aria-label="Last page" title="Last page">&gt;|</a>
-                                    </c:otherwise>
-                                </c:choose>
-
                             </div>
-                        </div>
-                    </c:if>
 
+                            <nav class="page-nav" id="pageNav" aria-label="Pagination"
+                                 data-current="${totalRecords > 0 ? currentPage : 1}"
+                                 data-total="${pagerPages}"></nav>
+                        </div>
                 </div>
 
             </section>
@@ -553,6 +427,7 @@
         </main>
 </section>
 
+<script src="${pageContext.request.contextPath}/js/table-pager.js"></script>
 <script>
 
     // User menu
@@ -575,7 +450,7 @@
 
     });
 
-    const qdsdPageSize = document.getElementById("qdsdPageSize");
+    const qdsdPageSize = document.getElementById("pageSize");
     if (qdsdPageSize) {
         qdsdPageSize.addEventListener("change", function() {
             const params = new URLSearchParams(window.location.search);
@@ -583,6 +458,23 @@
             params.set("page", "1");
             window.location.search = params.toString();
         });
+    }
+
+    const qdsdPageNav = document.getElementById("pageNav");
+    if (qdsdPageNav && window.TablePager) {
+        window.TablePager.render(
+            qdsdPageNav,
+            Number(qdsdPageNav.dataset.current) || 1,
+            Number(qdsdPageNav.dataset.total) || 1,
+            function (page) {
+                const params = new URLSearchParams(window.location.search);
+                params.set("page", String(page));
+                if (qdsdPageSize) {
+                    params.set("size", qdsdPageSize.value);
+                }
+                window.location.search = params.toString();
+            }
+        );
     }
 
     const qdsdFilterForm = document.querySelector(".qdsd-toolbar");

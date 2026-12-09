@@ -1,4 +1,4 @@
-﻿<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=8">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=16">
 
 </head>
 
@@ -341,25 +341,25 @@
 
                                                         <c:choose>
                                                             <c:when test="${fn:contains(statusText, 'fail') or fn:contains(statusText, 'error')}">
-                                                                <span class="history-status status-failed">
+                                                                <span class="status-pill tone-danger">
                                                                     <c:out value="${history.status}" default="—"/>
                                                                 </span>
                                                             </c:when>
 
                                                             <c:when test="${fn:contains(statusText, 'pending') or fn:contains(statusText, 'requested') or fn:contains(statusText, 'declined') or fn:contains(statusText, 'expired')}">
-                                                                <span class="history-status status-pending">
+                                                                <span class="status-pill tone-warning">
                                                                     <c:out value="${history.status}" default="—"/>
                                                                 </span>
                                                             </c:when>
 
                                                             <c:when test="${fn:contains(statusText, 'downloaded') or fn:contains(statusText, 'success') or fn:contains(statusText, 'approved') or fn:contains(statusText, 'installed')}">
-                                                                <span class="history-status status-success">
+                                                                <span class="status-pill tone-success">
                                                                     <c:out value="${history.status}" default="—"/>
                                                                 </span>
                                                             </c:when>
 
                                                             <c:otherwise>
-                                                                <span class="history-status status-neutral">
+                                                                <span class="status-pill tone-neutral">
                                                                     <c:out value="${history.status}" default="—"/>
                                                                 </span>
                                                             </c:otherwise>
@@ -445,25 +445,25 @@
 
                                         <c:choose>
                                             <c:when test="${fn:contains(statusText, 'fail') or fn:contains(statusText, 'error')}">
-                                                <span class="history-status status-failed">
+                                                <span class="status-pill tone-danger">
                                                     <c:out value="${history.status}" default="—"/>
                                                 </span>
                                             </c:when>
 
                                             <c:when test="${fn:contains(statusText, 'pending') or fn:contains(statusText, 'requested') or fn:contains(statusText, 'declined') or fn:contains(statusText, 'expired')}">
-                                                <span class="history-status status-pending">
+                                                <span class="status-pill tone-warning">
                                                     <c:out value="${history.status}" default="—"/>
                                                 </span>
                                             </c:when>
 
                                             <c:when test="${fn:contains(statusText, 'signed') or fn:contains(statusText, 'success') or fn:contains(statusText, 'approved')}">
-                                                <span class="history-status status-success">
+                                                <span class="status-pill tone-success">
                                                     <c:out value="${history.status}" default="—"/>
                                                 </span>
                                             </c:when>
 
                                             <c:otherwise>
-                                                <span class="history-status status-neutral">
+                                                <span class="status-pill tone-neutral">
                                                     <c:out value="${history.status}" default="—"/>
                                                 </span>
                                             </c:otherwise>
@@ -531,7 +531,7 @@
                                                     </td>
 
                                                     <td>
-                                                        <span class="history-status status-failed">
+                                                        <span class="status-pill tone-danger">
                                                             <c:out value="${error.status}" default="—"/>
                                                         </span>
                                                     </td>
@@ -608,25 +608,25 @@
 
                                                        <c:choose>
                                                            <c:when test="${fn:contains(statusText, 'fail') or fn:contains(statusText, 'error')}">
-                                                               <span class="history-status status-failed">
+                                                               <span class="status-pill tone-danger">
                                                                    <c:out value="${activity.activity}" default="—"/>
                                                                </span>
                                                            </c:when>
 
                                                            <c:when test="${fn:contains(statusText, 'pending') or fn:contains(statusText, 'requested') or fn:contains(statusText, 'declined') or fn:contains(statusText, 'expired')}">
-                                                               <span class="history-status status-pending">
+                                                               <span class="status-pill tone-warning">
                                                                    <c:out value="${activity.activity}" default="—"/>
                                                                </span>
                                                            </c:when>
 
                                                            <c:when test="${fn:contains(statusText, 'paired') or fn:contains(statusText, 'signed') or fn:contains(statusText, 'approved') or fn:contains(statusText, 'installed') or fn:contains(statusText, 'logged in')}">
-                                                               <span class="history-status status-success">
+                                                               <span class="status-pill tone-success">
                                                                    <c:out value="${activity.activity}" default="—"/>
                                                                </span>
                                                            </c:when>
 
                                                            <c:otherwise>
-                                                               <span class="history-status status-neutral">
+                                                               <span class="status-pill tone-neutral">
                                                                    <c:out value="${activity.activity}" default="—"/>
                                                                </span>
                                                            </c:otherwise>
@@ -728,6 +728,8 @@
     });
 
 </script>
+<script src="${pageContext.request.contextPath}/js/table-pager.js"></script>
+<script src="${pageContext.request.contextPath}/js/history-pager.js"></script>
 
 </body>
 </html>

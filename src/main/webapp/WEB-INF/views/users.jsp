@@ -1,4 +1,4 @@
-﻿<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
 
@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${ctx}/assets/css/globals.css?v=9">
+    <link rel="stylesheet" href="${ctx}/assets/css/globals.css?v=16">
 </head>
 
 <body>
@@ -80,10 +80,10 @@
                 <table class="data-table" id="usersTable">
                     <thead>
                         <tr>
-                            <th>User</th>
-                            <th>Role</th>
-                            <th>Mobile</th>
-                            <th>Status</th>
+                            <th data-nosort>User</th>
+                            <th data-nosort>Role</th>
+                            <th data-nosort>Mobile</th>
+                            <th data-nosort>Status</th>
                             <th data-nosort></th>
                         </tr>
                     </thead>
@@ -174,23 +174,16 @@
 
                 <div class="grid-pager users-pagination">
                     <div class="pagination-left">
-                        <label for="pageSize">Rows</label>
-                        <select id="pageSize" class="grid-page-size">
-                            <option value="10" selected>10</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                        </select>
-                        <span class="grid-pager-info" id="recordInfo">0 to 0 of 0</span>
+                        <label class="pager-size" for="pageSize">Rows
+                            <select id="pageSize" class="grid-page-size">
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                            </select>
+                        </label>
+                        <span class="grid-pager-info" id="recordInfo">Showing 0 of 0 records</span>
                     </div>
-                    <div class="pagination-right">
-                        <button type="button" id="firstPage" aria-label="First page">|‹</button>
-                        <button type="button" id="previousPage" aria-label="Previous page">‹</button>
-                        <span>Page</span>
-                        <input type="number" id="currentPage" min="1" value="1">
-                        <span id="totalPages">of 1</span>
-                        <button type="button" id="nextPage" aria-label="Next page">›</button>
-                        <button type="button" id="lastPage" aria-label="Last page">›|</button>
-                    </div>
+                    <nav class="page-nav" id="pageNav" aria-label="Pagination"></nav>
                 </div>
             </div>
         </section>
@@ -360,6 +353,7 @@
     </main>
 </section>
 
+<script src="${ctx}/js/table-pager.js"></script>
 <script>
     function toggleUserMenu() {
         const menu = document.getElementById("logoutMenu");
@@ -385,13 +379,8 @@
     const tableBody = document.getElementById("usersTableBody");
     const searchInput = document.getElementById("userSearch");
     const pageSizeSelect = document.getElementById("pageSize");
-    const currentPageInput = document.getElementById("currentPage");
     const recordInfo = document.getElementById("recordInfo");
-    const totalPagesText = document.getElementById("totalPages");
-    const firstPageButton = document.getElementById("firstPage");
-    const previousPageButton = document.getElementById("previousPage");
-    const nextPageButton = document.getElementById("nextPage");
-    const lastPageButton = document.getElementById("lastPage");
+    const pageNav = document.getElementById("pageNav");
     const emptyRow = tableBody.querySelector(".grid-empty");
     const allRows = Array.from(tableBody.querySelectorAll("tr.data-row"));
     const chips = document.querySelectorAll("[data-chip-filter] .bo-chip");
@@ -403,7 +392,12 @@
         const searchValue = searchInput.value.trim().toLowerCase();
         return allRows.filter(function(row) {
             const matchesStatus = statusFilter === "" || row.dataset.filter === statusFilter;
-            const matchesSearch = row.textContent.toLowerCase().includes(searchValue);
+            const searchText = Array.from(row.cells)
+                .filter(function(cell) { return !cell.hasAttribute("data-search-ignore"); })
+                .map(function(cell) { return cell.innerText; })
+                .join(" ")
+                .toLowerCase();
+            const matchesSearch = searchText.includes(searchValue);
             return matchesStatus && matchesSearch;
         });
     }
@@ -431,18 +425,15 @@
             emptyRow.hidden = totalRecords !== 0 || allRows.length === 0;
         }
 
-        recordInfo.textContent = totalRecords === 0
-            ? "0 to 0 of 0"
-            : (startIndex + 1) + " to " + endIndex + " of " + totalRecords;
-
-        currentPageInput.value = currentPage;
-        currentPageInput.max = totalPages;
-        totalPagesText.textContent = "of " + totalPages;
-
-        firstPageButton.disabled = currentPage === 1;
-        previousPageButton.disabled = currentPage === 1;
-        nextPageButton.disabled = currentPage === totalPages || totalRecords === 0;
-        lastPageButton.disabled = currentPage === totalPages || totalRecords === 0;
+        recordInfo.textContent = window.TablePager.showing(
+            totalRecords === 0 ? 0 : startIndex + 1,
+            endIndex,
+            totalRecords
+        );
+        window.TablePager.render(pageNav, currentPage, totalRecords === 0 ? 1 : totalPages, function (page) {
+            currentPage = page;
+            renderUsers();
+        });
     }
 
     searchInput.addEventListener("input", function() {
@@ -452,34 +443,6 @@
 
     pageSizeSelect.addEventListener("change", function() {
         currentPage = 1;
-        renderUsers();
-    });
-
-    firstPageButton.addEventListener("click", function() {
-        currentPage = 1;
-        renderUsers();
-    });
-
-    previousPageButton.addEventListener("click", function() {
-        currentPage--;
-        renderUsers();
-    });
-
-    nextPageButton.addEventListener("click", function() {
-        currentPage++;
-        renderUsers();
-    });
-
-    lastPageButton.addEventListener("click", function() {
-        currentPage = Math.ceil(getFilteredRows().length / Number(pageSizeSelect.value)) || 1;
-        renderUsers();
-    });
-
-    currentPageInput.addEventListener("change", function() {
-        const requestedPage = Number(currentPageInput.value);
-        if (Number.isInteger(requestedPage)) {
-            currentPage = requestedPage;
-        }
         renderUsers();
     });
 

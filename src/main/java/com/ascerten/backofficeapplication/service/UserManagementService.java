@@ -348,6 +348,41 @@ public class UserManagementService {
         userRepository.save(user);
     }
 
+    @Transactional
+    public void updateOwnProfile(
+            Long id,
+            String name,
+            String mobileNumber,
+            String updatedIp) {
+
+        User user = getUserById(id);
+
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("Please enter full name.");
+        }
+        if (name.trim().length() > 100) {
+            throw new IllegalArgumentException("Name cannot exceed 100 characters.");
+        }
+
+        String digits = mobileNumber == null ? "" : mobileNumber.replaceAll("\\D", "");
+        if (digits.startsWith("91") && digits.length() == 12) {
+            digits = digits.substring(2);
+        }
+        if (!digits.matches("[0-9]{10}")) {
+            throw new IllegalArgumentException("Please enter a valid 10-digit mobile number.");
+        }
+
+        if (updatedIp == null || updatedIp.isBlank()) {
+            throw new IllegalArgumentException("Unable to determine the updater IP address.");
+        }
+
+        user.setName(name.trim());
+        user.setMobileNumber(Long.valueOf(digits));
+        user.setUpdatedDate(OffsetDateTime.now());
+        user.setUpdatedIp(updatedIp);
+        userRepository.save(user);
+    }
+
     // Take a transaction-scoped lock on the lower-cased username. It is released
     // automatically on commit or rollback, so a second request for the same
     // username waits and then sees the first user in its duplicate check.
