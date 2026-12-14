@@ -1,4 +1,3 @@
-
 package com.ascerten.backofficeapplication.repository;
 
 import java.util.List;
@@ -24,7 +23,8 @@ public interface QdsdDetailsRepository
     Optional<QdsdDetails> findByQdsdId(String qdsdId);
 
 
-    // QDSD Report
+    // Provisioning Report — live QDSD inventory.
+    // Device/phone and pairing status are current pointers on qdsd_details.
     @Query(value = """
             SELECT
                 qd.id AS "qdsdRecordId",
@@ -48,7 +48,8 @@ public interface QdsdDetailsRepository
     List<QdsdReportProjection> findQdsdReport();
 
 
-    // QDSD Usage Report
+    // QDSD Usage / Audit Report — historical actions.
+    // Device ID only from the action's own mobile/pairing (never current QDSD phone).
     @Query(value = """
         SELECT
             al.id AS "recordId",
@@ -75,14 +76,17 @@ public interface QdsdDetailsRepository
             ON al.action_id = mqa.id
         LEFT JOIN public.qdsd_details qd
             ON al.qdsd_id = qd.id
+        LEFT JOIN public.qdsd_pairing p
+            ON p.id = al.pairing_id
         LEFT JOIN public.mobile_device_details md
-            ON qd.mobile_device_id = md.id
+            ON md.id = COALESCE(al.mobile_device_id, p.mobile_device_id)
         ORDER BY al.created_date DESC
         """, nativeQuery = true)
     List<ReportRowProjection> findQdsdUsageReport();
 
 
-    // Device Report
+    // Device Report — registered phones (live inventory).
+    // QDSD id is the device currently linked from qdsd_details, else latest pairing.
     @Query(value = """
         SELECT
             md.id AS "recordId",
@@ -112,10 +116,27 @@ public interface QdsdDetailsRepository
         LEFT JOIN public.subscriber_details sd
             ON md.subscriber_id = sd.id
         LEFT JOIN LATERAL (
-            SELECT q.qdsd_id
-            FROM public.qdsd_details q
-            WHERE q.mobile_device_id = md.id
-            ORDER BY q.created_date DESC
+            SELECT x.qdsd_id
+            FROM (
+                SELECT
+                    q.qdsd_id,
+                    0 AS priority,
+                    COALESCE(q.updated_date, q.created_date) AS sort_ts
+                FROM public.qdsd_details q
+                WHERE q.mobile_device_id = md.id
+
+                UNION ALL
+
+                SELECT
+                    q.qdsd_id,
+                    1 AS priority,
+                    p.created_date AS sort_ts
+                FROM public.qdsd_pairing p
+                JOIN public.qdsd_details q
+                    ON q.id = p.qdsd_id
+                WHERE p.mobile_device_id = md.id
+            ) x
+            ORDER BY x.priority ASC, x.sort_ts DESC NULLS LAST
             LIMIT 1
         ) qd ON TRUE
         ORDER BY md.created_date DESC
@@ -124,9 +145,8 @@ public interface QdsdDetailsRepository
 
 
     // Failure Report
-    // Signing failures come only from qdsd_signing_details (status 24 with a reason,
-    // the same rule as the dashboard Failures chart); the action-log
-    // "Signing Failed" event is not listed so a failure is not shown twice.
+    // Pairing/DSC failures from action log; signing failures from qdsd_signing_details
+    // (status 24 + reason) so "Signing Failed" action-log rows are not duplicated.
     @Query(value = """
         SELECT
             al.id AS "recordId",
@@ -154,8 +174,10 @@ public interface QdsdDetailsRepository
             ON al.action_id = mqa.id
         LEFT JOIN public.qdsd_details qd
             ON al.qdsd_id = qd.id
+        LEFT JOIN public.qdsd_pairing p
+            ON p.id = al.pairing_id
         LEFT JOIN public.mobile_device_details md
-            ON qd.mobile_device_id = md.id
+            ON md.id = COALESCE(al.mobile_device_id, p.mobile_device_id)
         LEFT JOIN LATERAL (
             SELECT NULLIF(
                        (regexp_match(
@@ -168,7 +190,20 @@ public interface QdsdDetailsRepository
             WHERE c.qdsd_id = al.qdsd_id
               AND c.kind = 'DSC'
               AND c.created_date <= al.created_date
-            ORDER BY c.created_date DESC, c.id DESC
+              AND (
+                  al.pairing_id IS NULL
+                  OR c.pairing_id = al.pairing_id
+                  OR c.pairing_id IS NULL
+              )
+            ORDER BY
+                CASE
+                    WHEN al.pairing_id IS NOT NULL
+                         AND c.pairing_id = al.pairing_id THEN 0
+                    WHEN c.pairing_id IS NULL THEN 1
+                    ELSE 2
+                END,
+                c.created_date DESC,
+                c.id DESC
             LIMIT 1
         ) dsc ON mqa.action_name = 'DSC Download Failed'
         WHERE mqa.action_name IN (
@@ -187,7 +222,8 @@ public interface QdsdDetailsRepository
             md.device_model AS "deviceModel",
             'Signing failure'::varchar AS "actionName",
             TO_CHAR(
-                qs.created_date AT TIME ZONE 'Asia/Kolkata',
+                COALESCE(qs.updated_date, qs.created_date)
+                    AT TIME ZONE 'Asia/Kolkata',
                 'DD Mon YYYY, HH12:MI AM'
             ) AS "eventDate",
             CAST(qs.status AS varchar) AS "status",
@@ -200,12 +236,14 @@ public interface QdsdDetailsRepository
             qs.signing_platform AS "signingPlatform",
             NULL::varchar AS "signedDate",
             qs.failure_reason AS "failureReason",
-            qs.created_date AS sort_date
+            COALESCE(qs.updated_date, qs.created_date) AS sort_date
         FROM public.qdsd_signing_details qs
         JOIN public.qdsd_details qd
             ON qs.qdsd_id = qd.id
+        LEFT JOIN public.qdsd_pairing p
+            ON p.id = qs.pairing_id
         LEFT JOIN public.mobile_device_details md
-            ON qd.mobile_device_id = md.id
+            ON md.id = p.mobile_device_id
         WHERE qs.status = 24
           AND qs.failure_reason IS NOT NULL
         ORDER BY sort_date DESC
@@ -213,12 +251,14 @@ public interface QdsdDetailsRepository
     List<ReportRowProjection> findFailureReport();
 
 
-    // DSC Download Report
+    // DSC Download Report — successful certs + failed download actions.
+    // Device ID only from the event's pairing/mobile (never current QDSD phone).
     @Query(value = """
         WITH downloaded_certificates AS (
             SELECT
                 cert.id,
                 cert.qdsd_id,
+                cert.pairing_id,
                 cert.serial_number,
                 cert.certificate_type,
                 cert.downloaded_date
@@ -230,6 +270,8 @@ public interface QdsdDetailsRepository
             SELECT
                 al.id AS action_record_id,
                 al.qdsd_id,
+                al.pairing_id,
+                al.mobile_device_id,
                 al.created_date
             FROM public.qdsd_action_log al
             JOIN public.master_qdsd_action mqa
@@ -261,8 +303,10 @@ public interface QdsdDetailsRepository
         FROM downloaded_certificates cert
         JOIN public.qdsd_details qd
             ON cert.qdsd_id = qd.id
+        LEFT JOIN public.qdsd_pairing p
+            ON p.id = cert.pairing_id
         LEFT JOIN public.mobile_device_details md
-            ON qd.mobile_device_id = md.id
+            ON md.id = p.mobile_device_id
 
         UNION ALL
 
@@ -285,20 +329,52 @@ public interface QdsdDetailsRepository
             NULL::varchar AS "documentName",
             NULL::varchar AS "signingPlatform",
             NULL::varchar AS "signedDate",
-            NULL::varchar AS "failureReason",
+            dsc.failure_reason AS "failureReason",
             fd.created_date AS sort_date
         FROM failed_downloads fd
         JOIN public.qdsd_details qd
             ON fd.qdsd_id = qd.id
+        LEFT JOIN public.qdsd_pairing p
+            ON p.id = fd.pairing_id
         LEFT JOIN public.mobile_device_details md
-            ON qd.mobile_device_id = md.id
+            ON md.id = COALESCE(fd.mobile_device_id, p.mobile_device_id)
+        LEFT JOIN LATERAL (
+            SELECT NULLIF(
+                       (regexp_match(
+                           convert_from(c.envelope, 'UTF8'),
+                           '(^|\\n)failure_reason=([^\\n]*)'
+                       ))[2],
+                       ''
+                   ) AS failure_reason
+            FROM public.qdsd_command c
+            WHERE c.qdsd_id = fd.qdsd_id
+              AND c.kind = 'DSC'
+              AND c.created_date <= fd.created_date
+              AND (
+                  fd.pairing_id IS NULL
+                  OR c.pairing_id = fd.pairing_id
+                  OR c.pairing_id IS NULL
+              )
+            ORDER BY
+                CASE
+                    WHEN fd.pairing_id IS NOT NULL
+                         AND c.pairing_id = fd.pairing_id THEN 0
+                    WHEN c.pairing_id IS NULL THEN 1
+                    ELSE 2
+                END,
+                c.created_date DESC,
+                c.id DESC
+            LIMIT 1
+        ) dsc ON TRUE
 
         ORDER BY sort_date DESC NULLS LAST
         """, nativeQuery = true)
     List<ReportRowProjection> findDscDownloadReport();
 
 
-    // Signing Report
+    // Signing Report — all signing attempts.
+    // Device ID only from qs.pairing_id → pairing mobile (never current QDSD phone).
+    // Blank Device ID is correct when pairing_id was not stored on the signing row.
     @Query(value = """
         SELECT
             qs.id AS "recordId",
@@ -314,7 +390,12 @@ public interface QdsdDetailsRepository
                 'DD Mon YYYY, HH12:MI AM'
             ) AS "signedDate",
             TO_CHAR(
-                qs.created_date AT TIME ZONE 'Asia/Kolkata',
+                COALESCE(
+                    qs.signed_date,
+                    qs.approval_date,
+                    qs.updated_date,
+                    qs.created_date
+                ) AT TIME ZONE 'Asia/Kolkata',
                 'DD Mon YYYY, HH12:MI AM'
             ) AS "eventDate",
             qs.requester_name AS "subscriberName",
@@ -326,9 +407,16 @@ public interface QdsdDetailsRepository
         FROM public.qdsd_signing_details qs
         JOIN public.qdsd_details qd
             ON qs.qdsd_id = qd.id
+        LEFT JOIN public.qdsd_pairing p
+            ON p.id = qs.pairing_id
         LEFT JOIN public.mobile_device_details md
-            ON qd.mobile_device_id = md.id
-        ORDER BY qs.created_date DESC
+            ON md.id = p.mobile_device_id
+        ORDER BY COALESCE(
+            qs.signed_date,
+            qs.approval_date,
+            qs.updated_date,
+            qs.created_date
+        ) DESC
         """, nativeQuery = true)
     List<ReportRowProjection> findSigningReport();
 

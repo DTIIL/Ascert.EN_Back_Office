@@ -4,6 +4,8 @@ import java.time.OffsetDateTime;
 
 public record FactoryProvisioningDeviceDTO(
         String deviceId,
+        String secureElementId,
+        String factoryId,
         String status,
         String publicKey,
         String vendorAttestation,

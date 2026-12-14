@@ -47,22 +47,22 @@ public class QdsdManagerService {
         for (Object[] row : results) {
 
             Long id = toLong(row[0]);
+            // UI "Serial Number" is qdsd_details.qdsd_id (not certificate serial).
             String qdsdId = toStringValue(row[1]);
-            String serialNumber = toStringValue(row[2]);
-            String assignedUser = toStringValue(row[3]);
-            String organization = toStringValue(row[4]);
-            String pairingStatus = toStringValue(row[5]);
-            String downloadStatus = toStringValue(row[6]);
-            String qdsdStatus = toStringValue(row[7]);
+            String assignedUser = toStringValue(row[2]);
+            String organization = toStringValue(row[3]);
+            String pairingStatus = toStringValue(row[4]);
+            String downloadStatus = toStringValue(row[5]);
+            String qdsdStatus = toStringValue(row[6]);
 
             // Both values are converted to India time in SQL, like the report pages.
-            String lastUsed = toStringValue(row[8]);
-            LocalDate lastUsedDate = toLocalDate(row[9]);
+            String lastUsed = toStringValue(row[7]);
+            LocalDate lastUsedDate = toLocalDate(row[8]);
 
             QdsdManagerResponse response = new QdsdManagerResponse(
                     id,
                     qdsdId,
-                    serialNumber,
+                    qdsdId,
                     assignedUser,
                     organization,
                     pairingStatus,

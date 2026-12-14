@@ -252,7 +252,7 @@
                             <!-- Provisioning Columns -->
                             <c:if test="${reportType == 'provisioning'}">
 
-                                <th data-sortable="true">QDSD ID</th>
+                                <th data-sortable="true">Serial Number</th>
                                 <th data-sortable="true">Device ID</th>
                                 <th data-sortable="true">Device Model</th>
                                 <th data-sortable="true">Current Stage</th>
@@ -277,7 +277,7 @@
                                 <th data-sortable="true">Record ID</th>
 
                                 <c:if test="${reportType == 'usage' or reportType == 'failure' or reportType == 'device' or reportType == 'download' or reportType == 'signing'}">
-                                    <th data-sortable="true">QDSD ID</th>
+                                    <th data-sortable="true">Serial Number</th>
                                 </c:if>
 
                                 <c:if test="${reportType != 'usage'}">
@@ -306,7 +306,6 @@
                                     </c:when>
 
                                     <c:when test="${reportType == 'download'}">
-                                        <th data-sortable="true">Serial Number</th>
                                         <th data-sortable="true">Certificate Type</th>
                                         <th data-sortable="true">Status</th>
                                         <th data-sortable="true">Downloaded Date</th>
@@ -498,7 +497,6 @@
 
                                         <c:when test="${reportType == 'download'}">
 
-                                            <td><c:out value="${item.serialNumber}" default="—"/></td>
                                             <td><c:out value="${item.certificateType}" default="—"/></td>
 
                                             <td>

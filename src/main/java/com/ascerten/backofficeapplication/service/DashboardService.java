@@ -109,11 +109,15 @@ public class DashboardService {
 
         long qdsdTotal = toLong(statuses[0]);
         long paired = toLong(statuses[1]);
-        long notPaired = toLong(statuses[2]);
+        long ready = toLong(statuses[2]);
         long waiting = toLong(statuses[3]);
         long downloadFailedStatus = toLong(statuses[4]);
-        long ready = toLong(statuses[5]);
-        long suspended = toLong(statuses[6]);
+        long suspended = toLong(statuses[5]);
+        long lost = toLong(statuses[6]);
+        long personalising = toLong(statuses[7]);
+        long manufacturing = toLong(statuses[8]);
+        long unassigned = toLong(statuses[9]);
+        long otherStatus = toLong(statuses[10]);
 
         List<DashboardAttentionItem> attention = new ArrayList<>();
         attention.addAll(downloadAttention(from, to));
@@ -134,16 +138,24 @@ public class DashboardService {
                 successRate,
                 qdsdTotal,
                 paired,
-                notPaired,
+                ready,
                 waiting,
                 downloadFailedStatus,
-                ready,
                 suspended,
+                lost,
+                personalising,
+                manufacturing,
+                unassigned,
+                otherStatus,
                 percent(ready, qdsdTotal),
                 percent(waiting, qdsdTotal),
                 percent(downloadFailedStatus, qdsdTotal),
-                percent(notPaired, qdsdTotal),
                 percent(suspended, qdsdTotal),
+                percent(lost, qdsdTotal),
+                percent(personalising, qdsdTotal),
+                percent(manufacturing, qdsdTotal),
+                percent(unassigned, qdsdTotal),
+                percent(otherStatus, qdsdTotal),
                 labels,
                 downloadOk,
                 downloadBad,

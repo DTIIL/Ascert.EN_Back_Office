@@ -42,16 +42,9 @@
                 <div class="details-summary-card">
 
                     <div class="details-summary-item">
-                        <span>QDSD ID</span>
-                        <strong>
-                            <c:out value="${qdsdDetails.qdsdId}" default="—"/>
-                        </strong>
-                    </div>
-
-                    <div class="details-summary-item">
                         <span>Serial Number</span>
                         <strong>
-                            <c:out value="${qdsdDetails.serialNumber}" default="—"/>
+                            <c:out value="${qdsdDetails.qdsdId}" default="—"/>
                         </strong>
                     </div>
 
@@ -139,7 +132,7 @@
                         <div class="details-information-grid">
 
                             <div class="details-info-item">
-                                <span>QDSD ID</span>
+                                <span>Serial Number</span>
                                 <strong><c:out value="${qdsdDetails.qdsdId}" default="—"/></strong>
                             </div>
 
@@ -238,11 +231,6 @@
                             <div class="details-info-item">
                                 <span>Download Status</span>
                                 <strong><c:out value="${qdsdDetails.downloadStatus}" default="—"/></strong>
-                            </div>
-
-                            <div class="details-info-item">
-                                <span>Serial Number</span>
-                                <strong><c:out value="${qdsdDetails.serialNumber}" default="—"/></strong>
                             </div>
 
                             <div class="details-info-item">

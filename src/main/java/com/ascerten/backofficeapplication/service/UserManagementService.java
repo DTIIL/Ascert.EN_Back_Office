@@ -231,13 +231,10 @@ public class UserManagementService {
         String normalizedEmail = email.trim();
         String normalizedUsername = username.trim();
 
-        // Prevent another active user from using the same email.
-        if (userRepository.existsByEmailIdIgnoreCaseAndStatus(
-                normalizedEmail,
-                (short) SubscriberStatus.ACTIVE.getCode())) {
-
+        // uq_users_email uniquely indexes lower(email_id) for every status.
+        if (userRepository.existsByEmailIdIgnoreCase(normalizedEmail)) {
             throw new IllegalArgumentException(
-                    "An active user with this email address already exists."
+                    "A user with this email address already exists."
             );
         }
 
@@ -306,15 +303,10 @@ public class UserManagementService {
         String normalizedEmail = email.trim();
         String normalizedUsername = username.trim();
 
-        // Prevent another active user from using the same email.
-        // Exclude the current record from the duplicate check.
-        if (userRepository.existsByEmailIdIgnoreCaseAndStatusAndIdNot(
-                normalizedEmail,
-                (short) SubscriberStatus.ACTIVE.getCode(),
-                id)) {
-
+        // uq_users_email uniquely indexes lower(email_id) for every status.
+        if (userRepository.existsByEmailIdIgnoreCaseAndIdNot(normalizedEmail, id)) {
             throw new IllegalArgumentException(
-                    "An active user with this email address already exists."
+                    "A user with this email address already exists."
             );
         }
 

@@ -9,8 +9,11 @@
 <c:url var="readyUrl" value="/qdsdmanager"><c:param name="qdsdStatus" value="Ready"/></c:url>
 <c:url var="waitingUrl" value="/qdsdmanager"><c:param name="qdsdStatus" value="Waiting for DSC"/></c:url>
 <c:url var="failedUrl" value="/qdsdmanager"><c:param name="qdsdStatus" value="Error"/></c:url>
-<c:url var="notPairedUrl" value="/qdsdmanager"><c:param name="pairingStatus" value="Not Paired"/></c:url>
 <c:url var="suspendedUrl" value="/qdsdmanager"><c:param name="qdsdStatus" value="Suspended"/></c:url>
+<c:url var="lostUrl" value="/qdsdmanager"><c:param name="qdsdStatus" value="Lost"/></c:url>
+<c:url var="personalisingUrl" value="/qdsdmanager"><c:param name="qdsdStatus" value="Personalising"/></c:url>
+<c:url var="manufacturingUrl" value="/qdsdmanager"><c:param name="qdsdStatus" value="MANUFACTURING"/></c:url>
+<c:url var="unassignedUrl" value="/qdsdmanager"><c:param name="qdsdStatus" value="UNASSIGNED"/></c:url>
 
 <!DOCTYPE html>
 <html>
@@ -156,15 +159,19 @@
                     </div>
                     <div class="status-bar" aria-hidden="true">
                         <c:choose>
-                            <c:when test="${dashboardData.ready + dashboardData.waitingForDsc + dashboardData.downloadFailedStatus + dashboardData.notPaired + dashboardData.suspended == 0}">
+                            <c:when test="${dashboardData.statusBarTotal == 0}">
                                 <span style="flex:1;background:#e9ebf2"></span>
                             </c:when>
                             <c:otherwise>
                                 <span style="flex:${dashboardData.ready};background:#16955a"></span>
                                 <span style="flex:${dashboardData.waitingForDsc};background:#06708a"></span>
                                 <span style="flex:${dashboardData.downloadFailedStatus};background:#d2353f"></span>
-                                <span style="flex:${dashboardData.notPaired};background:#c9ccdc"></span>
+                                <span style="flex:${dashboardData.manufacturing};background:#c9ccdc"></span>
+                                <span style="flex:${dashboardData.unassigned};background:#9aa3b8"></span>
                                 <span style="flex:${dashboardData.suspended};background:#f2a20c"></span>
+                                <span style="flex:${dashboardData.lost};background:#6b7280"></span>
+                                <span style="flex:${dashboardData.personalising};background:#7c6cf0"></span>
+                                <span style="flex:${dashboardData.otherStatus};background:#e9ebf2"></span>
                             </c:otherwise>
                         </c:choose>
                     </div>
@@ -190,11 +197,18 @@
                             <em><c:out value="${dashboardData.downloadFailedPercent}"/>%</em>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                         </a>
-                        <a href="${notPairedUrl}">
+                        <a href="${manufacturingUrl}">
                             <i class="swatch" style="background:#c9ccdc"></i>
-                            <span>Not paired</span>
-                            <b><fmt:formatNumber value="${dashboardData.notPaired}" groupingUsed="true"/></b>
-                            <em><c:out value="${dashboardData.notPairedPercent}"/>%</em>
+                            <span>Manufacturing</span>
+                            <b><fmt:formatNumber value="${dashboardData.manufacturing}" groupingUsed="true"/></b>
+                            <em><c:out value="${dashboardData.manufacturingPercent}"/>%</em>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                        </a>
+                        <a href="${unassignedUrl}">
+                            <i class="swatch" style="background:#9aa3b8"></i>
+                            <span>Unassigned</span>
+                            <b><fmt:formatNumber value="${dashboardData.unassigned}" groupingUsed="true"/></b>
+                            <em><c:out value="${dashboardData.unassignedPercent}"/>%</em>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                         </a>
                         <a href="${suspendedUrl}">
@@ -204,6 +218,33 @@
                             <em><c:out value="${dashboardData.suspendedPercent}"/>%</em>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                         </a>
+                        <c:if test="${dashboardData.lost > 0}">
+                            <a href="${lostUrl}">
+                                <i class="swatch" style="background:#6b7280"></i>
+                                <span>Lost</span>
+                                <b><fmt:formatNumber value="${dashboardData.lost}" groupingUsed="true"/></b>
+                                <em><c:out value="${dashboardData.lostPercent}"/>%</em>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                            </a>
+                        </c:if>
+                        <c:if test="${dashboardData.personalising > 0}">
+                            <a href="${personalisingUrl}">
+                                <i class="swatch" style="background:#7c6cf0"></i>
+                                <span>Personalising</span>
+                                <b><fmt:formatNumber value="${dashboardData.personalising}" groupingUsed="true"/></b>
+                                <em><c:out value="${dashboardData.personalisingPercent}"/>%</em>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                            </a>
+                        </c:if>
+                        <c:if test="${dashboardData.otherStatus > 0}">
+                            <a href="${ctx}/qdsdmanager">
+                                <i class="swatch" style="background:#e9ebf2"></i>
+                                <span>Other</span>
+                                <b><fmt:formatNumber value="${dashboardData.otherStatus}" groupingUsed="true"/></b>
+                                <em><c:out value="${dashboardData.otherStatusPercent}"/>%</em>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                            </a>
+                        </c:if>
                     </div>
                 </article>
             </div>

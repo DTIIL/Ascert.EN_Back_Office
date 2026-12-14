@@ -287,7 +287,6 @@
 
                             <thead>
                                 <tr>
-                                    <th>QDSD ID</th>
                                     <th>Serial Number</th>
                                     <th>Assigned User</th>
                                     <th>Organization</th>
@@ -311,11 +310,6 @@
 
                                                 <td class="qdsd-id">
                                                     <c:out value="${qdsd.qdsdId}"/>
-                                                </td>
-
-                                                <td>
-                                                    <c:out value="${qdsd.serialNumber}"
-                                                           default="—"/>
                                                 </td>
 
                                                 <td>
@@ -373,7 +367,7 @@
                                     <c:otherwise>
 
                                         <tr>
-                                            <td colspan="9" class="qdsd-empty">
+                                            <td colspan="8" class="qdsd-empty">
                                                 <c:choose>
                                                     <c:when test="${not empty searchTerm or not empty selectedPairingStatus or not empty selectedDownloadStatus or not empty selectedQdsdStatus or not empty fromDate or not empty toDate}">
                                                         No QDSD records match the current search or filters.
