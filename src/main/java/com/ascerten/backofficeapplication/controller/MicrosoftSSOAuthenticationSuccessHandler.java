@@ -1,10 +1,12 @@
 package com.ascerten.backofficeapplication.controller;
 
+import com.ascerten.backofficeapplication.config.SsoSessionAttributes;
 import com.ascerten.backofficeapplication.entity.LoginAudit;
 import com.ascerten.backofficeapplication.entity.User;
 import com.ascerten.backofficeapplication.entity.MasterUserRole;
 import com.ascerten.backofficeapplication.service.AuthService;
 import com.ascerten.backofficeapplication.service.LoginAuditService;
+import com.ascerten.backofficeapplication.service.MicrosoftSsoAuthResult;
 import com.ascerten.backofficeapplication.service.RoleAccessService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,17 +54,26 @@ public class MicrosoftSSOAuthenticationSuccessHandler
             HttpServletResponse response,
             Authentication authentication) throws IOException {
 
+        HttpSession existingSession = request.getSession(false);
+        boolean silentCheck = existingSession != null
+                && Boolean.TRUE.equals(
+                existingSession.getAttribute(SsoSessionAttributes.SILENT_CHECK));
+
         // Get authenticated Microsoft user
         Object principal = authentication.getPrincipal();
 
         if (!(principal instanceof OidcUser oidcUser)) {
+            if (silentCheck) {
+                endSilentCheckAsLoggedOut(request, response);
+                return;
+            }
             recordFailedLogin(
                     LoginAuditService.FAILURE_SSO_REJECTED,
                     null,
                     null,
                     request
             );
-            denyAccess(request, response);
+            denyAccess(request, response, "sso_rejected");
             return;
         }
 
@@ -74,49 +85,64 @@ public class MicrosoftSSOAuthenticationSuccessHandler
         }
 
         if (emailId == null || emailId.isBlank()) {
+            if (silentCheck) {
+                endSilentCheckAsLoggedOut(request, response);
+                return;
+            }
             recordFailedLogin(
                     LoginAuditService.FAILURE_SSO_IDENTITY_MISSING,
                     null,
                     null,
                     request
             );
-            denyAccess(request, response);
+            denyAccess(request, response, "sso_identity_missing");
             return;
         }
 
         emailId = emailId.trim();
 
-        // Validate Microsoft user against back-office database
-        Optional<User> userOptional =
+        MicrosoftSsoAuthResult authResult =
                 authService.authenticateMicrosoft(emailId);
 
-        if (userOptional.isEmpty()) {
-            log.warn("Microsoft SSO rejected: database user validation failed");
+        if (!authResult.isSuccess()) {
+            log.warn(
+                    "Microsoft SSO rejected: {} ({})",
+                    authResult.loginErrorCode(),
+                    authResult.auditFailureReason()
+            );
+            if (silentCheck) {
+                endSilentCheckAsLoggedOut(request, response);
+                return;
+            }
             recordFailedLogin(
-                    LoginAuditService.FAILURE_AUTHENTICATION,
+                    authResult.auditFailureReason(),
                     emailId,
-                    null,
+                    authResult.usersDetailsId(),
                     request
             );
-            denyAccess(request, response);
+            denyAccess(request, response, authResult.loginErrorCode());
             return;
         }
 
-        User user = userOptional.get();
+        User user = authResult.user();
 
-        // Verify that the user has an active role
+        // Verify that the user has an active role (session-scoped re-check)
         Optional<MasterUserRole> activeRole =
                 roleAccessService.activeRoleForSessionUser(user.getId());
 
         if (activeRole.isEmpty()) {
             log.warn("Microsoft SSO rejected: active role validation failed");
+            if (silentCheck) {
+                endSilentCheckAsLoggedOut(request, response);
+                return;
+            }
             recordFailedLogin(
                     LoginAuditService.FAILURE_INACTIVE,
                     emailId,
                     user.getId(),
                     request
             );
-            denyAccess(request, response);
+            denyAccess(request, response, "role_inactive");
             return;
         }
 
@@ -126,6 +152,11 @@ public class MicrosoftSSOAuthenticationSuccessHandler
         // Spring Security has already authenticated the Microsoft user.
 
         HttpSession session = request.getSession(true);
+
+        if (silentCheck) {
+            completeSilentCheck(request, response, session, user, roleName);
+            return;
+        }
 
         // Session inactivity timeout
         session.setMaxInactiveInterval(SESSION_TIMEOUT_SECONDS);
@@ -147,6 +178,18 @@ public class MicrosoftSSOAuthenticationSuccessHandler
 
         // Maintain dashboard compatibility
         session.setAttribute("loggedInUser", user.getName());
+
+        session.setAttribute(
+                SsoSessionAttributes.AUTH_METHOD,
+                SsoSessionAttributes.AUTH_METHOD_SSO
+        );
+        session.setAttribute(
+                SsoSessionAttributes.LAST_REQUEST_AT,
+                System.currentTimeMillis()
+        );
+        session.removeAttribute(SsoSessionAttributes.SILENT_CHECK);
+        session.removeAttribute(SsoSessionAttributes.RETURN_TO);
+        session.removeAttribute(SsoSessionAttributes.FORCE_CHECK_ON_NEXT_GET);
 
         try {
             LoginAudit loginAudit = loginAuditService.recordSuccess(
@@ -176,24 +219,99 @@ public class MicrosoftSSOAuthenticationSuccessHandler
         response.sendRedirect(request.getContextPath() + homePath);
     }
 
-    // Reject Microsoft users who are not authorized for this back-office
-    private void denyAccess(
+    private void completeSilentCheck(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            HttpSession session,
+            User user,
+            String roleName) throws IOException {
+
+        Object returnTo = session.getAttribute(SsoSessionAttributes.RETURN_TO);
+        session.removeAttribute(SsoSessionAttributes.SILENT_CHECK);
+        session.removeAttribute(SsoSessionAttributes.RETURN_TO);
+
+        // Keep existing loginTime / audit id; refresh identity fields.
+        session.setAttribute("loggedInUserId", user.getId());
+        session.setAttribute("loggedInUserName", user.getName());
+        session.setAttribute("loggedInUsername", user.getUsername());
+        session.setAttribute("loggedInRole", user.getUserRole());
+        session.setAttribute("loggedInRoleName", roleName);
+        session.setAttribute("loggedInUser", user.getName());
+        session.setAttribute(
+                SsoSessionAttributes.AUTH_METHOD,
+                SsoSessionAttributes.AUTH_METHOD_SSO
+        );
+        session.setAttribute(
+                SsoSessionAttributes.LAST_REQUEST_AT,
+                System.currentTimeMillis()
+        );
+        session.removeAttribute(SsoSessionAttributes.FORCE_CHECK_ON_NEXT_GET);
+
+        String path = returnTo instanceof String value && !value.isBlank()
+                ? value
+                : roleAccessService.homePath(roleName);
+
+        response.sendRedirect(request.getContextPath() + path);
+    }
+
+    private void endSilentCheckAsLoggedOut(
             HttpServletRequest request,
             HttpServletResponse response) throws IOException {
 
-        // Clear Spring Security authentication
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            Long loginAuditId = readLoginAuditId(session);
+            if (loginAuditId != null) {
+                try {
+                    loginAuditService.markLoggedOut(loginAuditId);
+                } catch (RuntimeException exception) {
+                    log.error(
+                            "Silent SSO end could not update login_audit id {}",
+                            loginAuditId,
+                            exception
+                    );
+                }
+            }
+            session.invalidate();
+        }
+
+        SecurityContextHolder.clearContext();
+        response.sendRedirect(
+                request.getContextPath() + "/login?error=sso_session_ended"
+        );
+    }
+
+    private static Long readLoginAuditId(HttpSession session) {
+        Object value = session.getAttribute(LoginAuditService.SESSION_LOGIN_AUDIT_ID);
+        if (value instanceof Long id) {
+            return id;
+        }
+        if (value instanceof Number id) {
+            return id.longValue();
+        }
+        return null;
+    }
+
+    // Reject Microsoft users who are not authorized for this back-office
+    private void denyAccess(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String errorCode) throws IOException {
+
         SecurityContextHolder.clearContext();
 
-        // Invalidate any existing session
         HttpSession session = request.getSession(false);
 
         if (session != null) {
             session.invalidate();
         }
 
-        // Redirect to login with an error indicator
+        String code = (errorCode == null || errorCode.isBlank())
+                ? "sso_rejected"
+                : errorCode;
+
         response.sendRedirect(
-                request.getContextPath() + "/login?error=sso_rejected"
+                request.getContextPath() + "/login?error=" + code
         );
     }
 

@@ -36,21 +36,10 @@
                 <div class="policy-row">
                     <div>
                         <strong>Require SSO</strong>
-                        <span>Users must sign in with the organisation identity provider.</span>
+                        <span>Users must sign in with the organisation identity provider. Email and password login is disabled.</span>
                     </div>
                     <label class="policy-switch">
-                        <input type="checkbox" checked aria-label="Require SSO">
-                        <span></span>
-                    </label>
-                </div>
-
-                <div class="policy-row">
-                    <div>
-                        <strong>Allow email and password as a fallback</strong>
-                        <span>For admins only, when SSO is unavailable.</span>
-                    </div>
-                    <label class="policy-switch">
-                        <input type="checkbox" aria-label="Allow email and password as a fallback">
+                        <input type="checkbox" checked disabled aria-label="Require SSO">
                         <span></span>
                     </label>
                 </div>

@@ -1,4 +1,3 @@
-
 package com.ascerten.backofficeapplication.config;
 
 import com.ascerten.backofficeapplication.entity.MasterUserRole;
@@ -11,6 +10,8 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
 @Component
@@ -34,7 +35,9 @@ public class AuthSessionInterceptor implements HandlerInterceptor {
         // Allow public pages.
         if ("/login".equals(path)
                 || "/".equals(path)
-                || "/access-denied".equals(path)) {
+                || "/access-denied".equals(path)
+                || "/sso/frontchannel-logout".equals(path)
+                || "/sso/session-check".equals(path)) {
             return true;
         }
 
@@ -43,7 +46,9 @@ public class AuthSessionInterceptor implements HandlerInterceptor {
 
         // Check whether session exists.
         if (session == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
+            response.sendRedirect(
+                    request.getContextPath() + "/login?error=session_expired"
+            );
             return false;
         }
 
@@ -54,7 +59,9 @@ public class AuthSessionInterceptor implements HandlerInterceptor {
 
         if (userId == null) {
             session.invalidate();
-            response.sendRedirect(request.getContextPath() + "/login");
+            response.sendRedirect(
+                    request.getContextPath() + "/login?error=session_expired"
+            );
             return false;
         }
 
@@ -66,9 +73,45 @@ public class AuthSessionInterceptor implements HandlerInterceptor {
                 >= 60 * 60 * 1000L) {
 
             session.invalidate();
-            response.sendRedirect(request.getContextPath() + "/login");
+            response.sendRedirect(
+                    request.getContextPath() + "/login?error=session_expired"
+            );
             return false;
         }
+
+        String method = request.getMethod();
+
+        // Mutating requests are never interrupted by silent SSO (forms must work).
+        // Mark the session so the next GET always re-checks Microsoft.
+        if (isMutatingMethod(method)
+                && SsoSessionAttributes.AUTH_METHOD_SSO.equals(
+                session.getAttribute(SsoSessionAttributes.AUTH_METHOD))) {
+            session.setAttribute(
+                    SsoSessionAttributes.FORCE_CHECK_ON_NEXT_GET,
+                    Boolean.TRUE
+            );
+        }
+
+        // Same-browser Microsoft SSO: after idle gap, or after a POST, re-check
+        // on GET before serving the page.
+        if (requiresSilentSsoCheck(session, path, method)) {
+            session.removeAttribute(SsoSessionAttributes.FORCE_CHECK_ON_NEXT_GET);
+            String returnTo = path;
+            String query = request.getQueryString();
+            if (query != null && !query.isBlank()) {
+                returnTo = path + "?" + query;
+            }
+            String encoded = URLEncoder.encode(returnTo, StandardCharsets.UTF_8);
+            response.sendRedirect(
+                    request.getContextPath() + "/sso/session-check?returnTo=" + encoded
+            );
+            return false;
+        }
+
+        session.setAttribute(
+                SsoSessionAttributes.LAST_REQUEST_AT,
+                System.currentTimeMillis()
+        );
 
         // Check whether the user and assigned role are active.
         Optional<MasterUserRole> role =
@@ -76,7 +119,9 @@ public class AuthSessionInterceptor implements HandlerInterceptor {
 
         if (role.isEmpty()) {
             session.invalidate();
-            response.sendRedirect(request.getContextPath() + "/login");
+            response.sendRedirect(
+                    request.getContextPath() + "/login?error=role_inactive"
+            );
             return false;
         }
 
@@ -166,5 +211,48 @@ public class AuthSessionInterceptor implements HandlerInterceptor {
         }
 
         return null;
+    }
+
+    private static boolean isMutatingMethod(String method) {
+        if (method == null) {
+            return false;
+        }
+        return "POST".equalsIgnoreCase(method)
+                || "PUT".equalsIgnoreCase(method)
+                || "PATCH".equalsIgnoreCase(method)
+                || "DELETE".equalsIgnoreCase(method);
+    }
+
+    private static boolean requiresSilentSsoCheck(
+            HttpSession session,
+            String path,
+            String method) {
+
+        if (method == null || !"GET".equalsIgnoreCase(method)) {
+            return false;
+        }
+        if (!SsoSessionAttributes.AUTH_METHOD_SSO.equals(
+                session.getAttribute(SsoSessionAttributes.AUTH_METHOD))) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(session.getAttribute(SsoSessionAttributes.SILENT_CHECK))) {
+            return false;
+        }
+        if (path.startsWith("/oauth2/") || path.startsWith("/login/oauth2/")) {
+            return false;
+        }
+
+        if (Boolean.TRUE.equals(
+                session.getAttribute(SsoSessionAttributes.FORCE_CHECK_ON_NEXT_GET))) {
+            return true;
+        }
+
+        Object lastRequestAt = session.getAttribute(SsoSessionAttributes.LAST_REQUEST_AT);
+        if (!(lastRequestAt instanceof Long lastAt)) {
+            return false;
+        }
+
+        long idleMs = System.currentTimeMillis() - lastAt;
+        return idleMs >= SsoSessionAttributes.IDLE_GAP_FOR_CHECK_MS;
     }
 }

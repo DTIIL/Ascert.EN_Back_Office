@@ -86,6 +86,7 @@
                     <button class="bo-chip" type="button" data-value="paired">Paired</button>
                     <button class="bo-chip" type="button" data-value="suspended">Suspended</button>
                     <button class="bo-chip" type="button" data-value="lost">Lost</button>
+                    <button class="bo-chip" type="button" data-value="personalising">Personalising</button>
                 </div>
 
                 <!-- Search -->
@@ -105,6 +106,7 @@
                         <option value="paired">Paired</option>
                         <option value="suspended">Suspended</option>
                         <option value="lost">Lost</option>
+                        <option value="personalising">Personalising</option>
                     </select>
 
                     <!-- Date Range Filter -->
@@ -145,7 +147,7 @@
 
                             <thead>
                                 <tr>
-                                    <th>Device ID</th>
+                                    <th>Serial Number</th>
                                     <th>Secure Element ID</th>
                                     <th>Factory ID</th>
                                     <th>Current Stage</th>
@@ -167,9 +169,13 @@
                                             </span>
                                         </td>
 
-                                        <td>—</td>
+                                        <td>
+                                            <c:out value="${device.secureElementId}" default="—"/>
+                                        </td>
 
-                                        <td>—</td>
+                                        <td>
+                                            <c:out value="${device.factoryId}" default="—"/>
+                                        </td>
 
                                         <td>
                                             <c:out value="${device.lifecycle}"/>
@@ -191,6 +197,10 @@
 
                                                <c:when test="${device.status eq 'Lost'}">
                                                    <span class="status-pill tone-neutral">Lost</span>
+                                               </c:when>
+
+                                               <c:when test="${device.status eq 'Personalising'}">
+                                                   <span class="status-pill tone-neutral">Personalising</span>
                                                </c:when>
 
                                                <c:otherwise>

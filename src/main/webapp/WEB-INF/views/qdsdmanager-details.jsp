@@ -42,16 +42,9 @@
                 <div class="details-summary-card">
 
                     <div class="details-summary-item">
-                        <span>QDSD ID</span>
-                        <strong>
-                            <c:out value="${qdsdDetails.qdsdId}" default="—"/>
-                        </strong>
-                    </div>
-
-                    <div class="details-summary-item">
                         <span>Serial Number</span>
                         <strong>
-                            <c:out value="${qdsdDetails.serialNumber}" default="—"/>
+                            <c:out value="${qdsdDetails.qdsdId}" default="—"/>
                         </strong>
                     </div>
 
@@ -93,7 +86,7 @@
                 </div>
 
                 <!-- Tabs -->
-                <nav class="details-tabs" aria-label="QDSD details sections">
+                <nav class="details-tabs" data-tabs aria-label="QDSD details sections">
 
                     <button type="button"
                             class="details-tab"
@@ -139,7 +132,7 @@
                         <div class="details-information-grid">
 
                             <div class="details-info-item">
-                                <span>QDSD ID</span>
+                                <span>Serial Number</span>
                                 <strong><c:out value="${qdsdDetails.qdsdId}" default="—"/></strong>
                             </div>
 
@@ -200,11 +193,6 @@
                             </div>
 
                             <div class="details-info-item">
-                                <span>Device ID</span>
-                                <strong><c:out value="${qdsdDetails.deviceId}" default="—"/></strong>
-                            </div>
-
-                            <div class="details-info-item">
                                 <span>Device Model</span>
                                 <strong><c:out value="${qdsdDetails.deviceModel}" default="—"/></strong>
                             </div>
@@ -238,11 +226,6 @@
                             <div class="details-info-item">
                                 <span>Download Status</span>
                                 <strong><c:out value="${qdsdDetails.downloadStatus}" default="—"/></strong>
-                            </div>
-
-                            <div class="details-info-item">
-                                <span>Serial Number</span>
-                                <strong><c:out value="${qdsdDetails.serialNumber}" default="—"/></strong>
                             </div>
 
                             <div class="details-info-item">
@@ -421,7 +404,7 @@
                 <thead>
                     <tr>
                         <th>Date &amp; Time</th>
-                        <th>Document</th>
+                        <th>Document Name</th>
                         <th>Status</th>
                         <th>Requested By</th>
                         <th>Error Details</th>
@@ -438,7 +421,14 @@
                                         <c:out value="${history.signedAt}" default="—"/>
                                     </td>
                                     <td>
-                                        <c:out value="${history.document}" default="—"/>
+                                        <c:choose>
+                                            <c:when test="${not empty history.document}">
+                                                <c:out value="${history.document}"/>
+                                            </c:when>
+                                            <c:otherwise>
+                                                Not Available
+                                            </c:otherwise>
+                                        </c:choose>
                                     </td>
                                     <td>
                                         <c:set var="statusText" value="${fn:toLowerCase(history.status)}"/>
@@ -541,7 +531,14 @@
                                                     </td>
 
                                                     <td>
-                                                        <c:out value="${error.hostDetails}" default="—"/>
+                                                        <c:choose>
+                                                            <c:when test="${not empty error.hostDetails}">
+                                                                <c:out value="${error.hostDetails}"/>
+                                                            </c:when>
+                                                            <c:otherwise>
+                                                                Not applicable
+                                                            </c:otherwise>
+                                                        </c:choose>
                                                     </td>
                                                 </tr>
 
@@ -613,7 +610,7 @@
                                                                </span>
                                                            </c:when>
 
-                                                           <c:when test="${fn:contains(statusText, 'pending') or fn:contains(statusText, 'requested') or fn:contains(statusText, 'declined') or fn:contains(statusText, 'expired')}">
+                                                           <c:when test="${fn:contains(statusText, 'pending') or fn:contains(statusText, 'requested') or fn:contains(statusText, 'declined') or fn:contains(statusText, 'cancelled') or fn:contains(statusText, 'expired')}">
                                                                <span class="status-pill tone-warning">
                                                                    <c:out value="${activity.activity}" default="—"/>
                                                                </span>
@@ -638,7 +635,14 @@
                                                     </td>
 
                                                     <td>
-                                                        <c:out value="${activity.hostDetails}" default="—"/>
+                                                        <c:choose>
+                                                            <c:when test="${not empty activity.hostDetails}">
+                                                                <c:out value="${activity.hostDetails}"/>
+                                                            </c:when>
+                                                            <c:otherwise>
+                                                                Not applicable
+                                                            </c:otherwise>
+                                                        </c:choose>
                                                     </td>
                                                 </tr>
 
@@ -688,46 +692,8 @@
         }
     });
 
-    // QDSD Details tabs
-    document.addEventListener("DOMContentLoaded", function() {
-
-        const tabButtons = document.querySelectorAll(".details-tab");
-        const tabContents = document.querySelectorAll(".details-tab-content");
-
-        tabButtons.forEach(function(button) {
-
-            button.addEventListener("click", function() {
-
-                const selectedTab = button.dataset.tab;
-
-                // Remove active class from all tabs
-                tabButtons.forEach(function(tab) {
-                    tab.classList.remove("active");
-                });
-
-                // Hide all tab contents
-                tabContents.forEach(function(content) {
-                    content.hidden = true;
-                });
-
-                // Activate selected tab
-                button.classList.add("active");
-
-                // Show selected content
-                const selectedContent =
-                    document.getElementById(selectedTab);
-
-                if (selectedContent) {
-                    selectedContent.hidden = false;
-                }
-
-            });
-
-        });
-
-    });
-
 </script>
+<script src="${pageContext.request.contextPath}/js/tab-persist.js"></script>
 <script src="${pageContext.request.contextPath}/js/table-pager.js"></script>
 <script src="${pageContext.request.contextPath}/js/history-pager.js"></script>
 

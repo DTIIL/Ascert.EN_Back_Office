@@ -52,7 +52,10 @@ public class QdsdManagerController {
             "Waiting for DSC",
             "Error",
             "Suspended",
-            "Lost"
+            "Lost",
+            "Personalising",
+            "MANUFACTURING",
+            "UNASSIGNED"
     );
 
     static final String INVALID_DATE_MESSAGE =
@@ -134,9 +137,11 @@ public class QdsdManagerController {
         if (!searchTerm.isEmpty()) {
             qdsdList = qdsdList.stream()
                     .filter(qdsd -> contains(qdsd.getQdsdId(), searchTerm)
-                            || contains(qdsd.getSerialNumber(), searchTerm)
                             || contains(qdsd.getAssignedUser(), searchTerm)
-                            || contains(qdsd.getOrganization(), searchTerm))
+                            || contains(qdsd.getOrganization(), searchTerm)
+                            || contains(qdsd.getPairingStatus(), searchTerm)
+                            || contains(qdsd.getDownloadStatus(), searchTerm)
+                            || contains(qdsd.getQdsdStatus(), searchTerm))
                     .collect(Collectors.toList());
         }
 

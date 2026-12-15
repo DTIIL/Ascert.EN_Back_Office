@@ -15,7 +15,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 @Controller
@@ -97,10 +96,15 @@ public class UserManagementController {
         return "users";
     }
 
+    /** Safety net if SSO silent check returns here as GET. */
+    @GetMapping("/user/add")
+    public String addUserFormGet() {
+        return "redirect:/user?showForm=true";
+    }
+
     @PostMapping("/user/add")
     public String addUser(
             @RequestParam String name,
-            @RequestParam String username,
             @RequestParam String emailId,
             @RequestParam String mobileNumber,
             @RequestParam Integer userRole,
@@ -110,35 +114,25 @@ public class UserManagementController {
 
         try {
 
-            // Generate password and save the new user.
-            String generatedPassword =
-                    userManagementService.addUser(
-                            name,
-                            username,
-                            emailId,
-                            mobileNumber,
-                            userRole,
-                            status,
-                            request.getRemoteAddr()
-                    );
+            userManagementService.addUser(
+                    name,
+                    emailId,
+                    mobileNumber,
+                    userRole,
+                    status,
+                    request.getRemoteAddr()
+            );
 
             redirectAttributes.addFlashAttribute(
                     "success",
                     "User added successfully."
             );
 
-            // Display generated password to Admin.
-            redirectAttributes.addFlashAttribute(
-                    "generatedPassword",
-                    generatedPassword
-            );
-
             return "redirect:/user";
 
         } catch (IllegalArgumentException exception) {
 
-            rejectUserForm(redirectAttributes, exception, username);
-
+            redirectAttributes.addFlashAttribute("error", exception.getMessage());
             return "redirect:/user?showForm=true";
         }
     }
@@ -147,7 +141,6 @@ public class UserManagementController {
     public String updateUser(
             @RequestParam Long id,
             @RequestParam String name,
-            @RequestParam String username,
             @RequestParam String emailId,
             @RequestParam String mobileNumber,
             @RequestParam Integer userRole,
@@ -160,7 +153,6 @@ public class UserManagementController {
             userManagementService.updateUser(
                     id,
                     name,
-                    username,
                     emailId,
                     mobileNumber,
                     userRole,
@@ -177,34 +169,8 @@ public class UserManagementController {
 
         } catch (IllegalArgumentException exception) {
 
-            rejectUserForm(redirectAttributes, exception, username);
-
+            redirectAttributes.addFlashAttribute("error", exception.getMessage());
             return "redirect:/user?editId=" + id;
         }
-    }
-
-    // Username problems stay on the username field. Other messages stay in the page banner.
-    private void rejectUserForm(
-            RedirectAttributes redirectAttributes,
-            IllegalArgumentException exception,
-            String username) {
-
-        String message = exception.getMessage();
-
-        if (message != null
-                && message.toLowerCase(Locale.ROOT).contains("username")) {
-
-            redirectAttributes.addFlashAttribute(
-                    "fieldErrors",
-                    Map.of("username", message)
-            );
-            redirectAttributes.addFlashAttribute(
-                    "enteredUsername",
-                    username == null ? "" : username
-            );
-            return;
-        }
-
-        redirectAttributes.addFlashAttribute("error", message);
     }
 }

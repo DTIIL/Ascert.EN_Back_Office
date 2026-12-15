@@ -9,6 +9,7 @@ import com.ascerten.backofficeapplication.dto.ErrorLogResponse;
 import com.ascerten.backofficeapplication.dto.ActivityHistoryResponse;
 import com.ascerten.backofficeapplication.enums.SigningStatus;
 import com.ascerten.backofficeapplication.repository.QdsdManagerRepository;
+import com.ascerten.backofficeapplication.util.PiiMasking;
 
 
 import org.springframework.stereotype.Service;
@@ -47,23 +48,23 @@ public class QdsdManagerService {
         for (Object[] row : results) {
 
             Long id = toLong(row[0]);
+            // UI "Serial Number" is qdsd_details.qdsd_id (not certificate serial).
             String qdsdId = toStringValue(row[1]);
-            String serialNumber = toStringValue(row[2]);
-            String assignedUser = toStringValue(row[3]);
-            String organization = toStringValue(row[4]);
-            String pairingStatus = toStringValue(row[5]);
-            String downloadStatus = toStringValue(row[6]);
-            String qdsdStatus = toStringValue(row[7]);
+            String assignedUser = toStringValue(row[2]);
+            String organization = toStringValue(row[3]);
+            String pairingStatus = toStringValue(row[4]);
+            String downloadStatus = toStringValue(row[5]);
+            String qdsdStatus = toStringValue(row[6]);
 
             // Both values are converted to India time in SQL, like the report pages.
-            String lastUsed = toStringValue(row[8]);
-            LocalDate lastUsedDate = toLocalDate(row[9]);
+            String lastUsed = toStringValue(row[7]);
+            LocalDate lastUsedDate = toLocalDate(row[8]);
 
             QdsdManagerResponse response = new QdsdManagerResponse(
                     id,
                     qdsdId,
-                    serialNumber,
-                    assignedUser,
+                    qdsdId,
+                    PiiMasking.name(assignedUser),
                     organization,
                     pairingStatus,
                     downloadStatus,
@@ -106,11 +107,11 @@ public class QdsdManagerService {
                 toStringValue(row[15]),
                 toStringValue(row[16]),
                 formatDate(row[17]),
-                toStringValue(row[18]),
-                toStringValue(row[19]),
-                toStringValue(row[20]),
+                PiiMasking.name(toStringValue(row[18])),
+                PiiMasking.email(toStringValue(row[19])),
+                PiiMasking.mobile(toStringValue(row[20])),
                 toStringValue(row[21]),
-                toStringValue(row[22]),
+                PiiMasking.name(toStringValue(row[22])),
                 toStringValue(row[23]),
                 toStringValue(row[24]),
                 toStringValue(row[25]),
@@ -124,7 +125,7 @@ public class QdsdManagerService {
                 formatDate(row[33]),
                 formatDate(row[34]),
                 toStringValue(row[35]),
-                toStringValue(row[36]),
+                PiiMasking.name(toStringValue(row[36])),
                 toStringValue(row[37]),
                 toStringValue(row[38]),
                 // Calculated status fields
@@ -147,7 +148,7 @@ public class QdsdManagerService {
                     formatDate(row[1]),
                     toStringValue(row[2]),
                     toStringValue(row[3]),
-                    toStringValue(row[4]),
+                    PiiMasking.name(toStringValue(row[4])),
                     toLong(row[5]),
                     toStringValue(row[6])
             );
@@ -195,7 +196,7 @@ public class QdsdManagerService {
                     formatDate(row[1]),
                     toStringValue(row[2]),
                     SigningStatus.labelFor(toStringValue(row[3])),
-                    toStringValue(row[4]),
+                    PiiMasking.name(toStringValue(row[4])),
                     toStringValue(row[5])
             );
             historyList.add(response);

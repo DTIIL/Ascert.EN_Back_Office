@@ -6,6 +6,7 @@ import com.ascerten.backofficeapplication.repository.LoginAuditRepository;
 import com.ascerten.backofficeapplication.repository.UserRepository;
 import com.ascerten.backofficeapplication.service.LoginAuditService;
 import com.ascerten.backofficeapplication.service.UserManagementService;
+import com.ascerten.backofficeapplication.util.PiiMasking;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -111,7 +112,7 @@ public class AccountPagesController {
         }
 
         addSessionUser(model, session);
-        model.addAttribute("accountEmail", user.getEmailId());
+        model.addAttribute("accountEmail", PiiMasking.email(user.getEmailId()));
         return "account";
     }
 
@@ -123,8 +124,10 @@ public class AccountPagesController {
     private void fillProfile(Model model, HttpSession session, User user) {
         model.addAttribute("profileName", user.getName());
         model.addAttribute("profileInitials", initials(user.getName()));
-        model.addAttribute("profileEmail", user.getEmailId());
-        model.addAttribute("profileMobile", mobileText(user.getMobileNumber()));
+        // Display values are masked; edit form still uses full email / mobile digits.
+        model.addAttribute("profileEmail", PiiMasking.email(user.getEmailId()));
+        model.addAttribute("profileEmailFull", user.getEmailId());
+        model.addAttribute("profileMobile", PiiMasking.mobile(mobileText(user.getMobileNumber())));
         model.addAttribute("profileMobileDigits", mobileDigits(user.getMobileNumber()));
         model.addAttribute("profileRole", session.getAttribute("loggedInRoleName"));
         model.addAttribute("profileOrganisation", ORGANISATION);

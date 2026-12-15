@@ -60,7 +60,7 @@
                     <div class="summary-details">
 
                         <div class="summary-content">
-                            <span>Device ID</span>
+                            <span>Serial Number</span>
                             <span class="body-span">
                                 <c:out value="${device.deviceId}"/>
                             </span>
@@ -69,13 +69,15 @@
                         <div class="summary-content">
                             <span>Secure Element ID</span>
                             <span class="body-span">
-                                <c:out value="${device.deviceId}"/>
+                                <c:out value="${device.secureElementId}" default="—"/>
                             </span>
                         </div>
 
                         <div class="summary-content">
                             <span>Factory ID</span>
-                            <span class="body-span">—</span>
+                            <span class="body-span">
+                                <c:out value="${device.factoryId}" default="—"/>
+                            </span>
                         </div>
 
                         <div class="summary-content">
@@ -99,6 +101,9 @@
                                 </c:when>
                                 <c:when test="${device.status eq 'Lost'}">
                                     <span class="status-pill tone-neutral">Lost</span>
+                                </c:when>
+                                <c:when test="${device.status eq 'Personalising'}">
+                                    <span class="status-pill tone-neutral">Personalising</span>
                                 </c:when>
                                 <c:otherwise>
                                     <span class="status-pill tone-neutral">
@@ -124,26 +129,23 @@
                         <div class="device-info-content">
 
                             <div class="device-info-item">
-                                <span class="info-label">Device ID</span>
+                                <span class="info-label">Serial Number</span>
                                 <span class="info-value">
-                                    <c:out value="${device.deviceId}"/>
+                                    <c:out value="${device.deviceId}" default="—"/>
                                 </span>
                             </div>
 
                             <div class="device-info-item">
                                 <span class="info-label">Factory ID</span>
-                                <span class="info-value">—</span>
-                            </div>
-
-                            <div class="device-info-item">
-                                <span class="info-label">Serial Number</span>
-                                <span class="info-value">—</span>
+                                <span class="info-value">
+                                    <c:out value="${device.factoryId}" default="—"/>
+                                </span>
                             </div>
 
                             <div class="device-info-item">
                                 <span class="info-label">Secure Element ID</span>
                                 <span class="info-value">
-                                    <c:out value="${device.deviceId}"/>
+                                    <c:out value="${device.secureElementId}" default="—"/>
                                 </span>
                             </div>
 

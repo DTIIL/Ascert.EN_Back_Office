@@ -35,20 +35,12 @@
                 <div class="policy-row">
                     <div>
                         <strong>Sign-in method</strong>
-                        <span>SSO via Ascert.en Azure AD. Email and password is also enabled for your account.</span>
+                        <span>SSO via Ascert.en Azure AD. Microsoft sign-in is the only login method.</span>
                     </div>
                     <%-- Settings remains available in code. This link is hidden with the sidebar item. --%>
                     <c:if test="${canSettings and false}">
                         <a class="btn-quiet" href="${pageContext.request.contextPath}/settings">Manage</a>
                     </c:if>
-                </div>
-
-                <div class="policy-row">
-                    <div>
-                        <strong>Password</strong>
-                        <span>Use at least 12 characters.</span>
-                    </div>
-                    <button type="button" class="btn-quiet">Change password</button>
                 </div>
             </article>
 

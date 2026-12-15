@@ -43,7 +43,9 @@ public class DashboardRepository {
             ),
             """;
 
-    // Same QDSD status rules as QdsdManagerRepository.getQdsdList.
+    // Same schema rules as QdsdManagerRepository:
+    // open pairing only (closed_date IS NULL), pairing-scoped cert/action,
+    // Ready/Waiting/Error only when Paired + open pairing.
     private static final String QDSD_STATE = """
             WITH qdsd_state AS (
                 SELECT
@@ -51,30 +53,73 @@ public class DashboardRepository {
                     q.qdsd_id,
                     s.name AS subscriber_name,
                     ms.status AS pairing_status,
-                    paired.paired_at,
+                    current_pairing.created_date AS paired_at,
                     CASE
-                        WHEN ms.status = 'Suspended' THEN 'Suspended'
-                        WHEN ms.status = 'Lost' THEN 'Lost'
-                        WHEN q.lifecycle IN ('ACTIVE', 'BOUND', 'READY')
+                        WHEN LOWER(TRIM(ms.status)) = 'suspended' THEN 'Suspended'
+                        WHEN LOWER(TRIM(ms.status)) = 'lost' THEN 'Lost'
+                        WHEN LOWER(TRIM(ms.status)) = 'personalising' THEN 'Personalising'
+                        WHEN LOWER(TRIM(ms.status)) = 'not paired' THEN q.lifecycle
+                        WHEN LOWER(TRIM(ms.status)) = 'paired'
+                             AND current_pairing.id IS NOT NULL
+                             AND q.lifecycle IN ('ACTIVE', 'BOUND', 'READY')
                              AND cert.status = 1 THEN 'Ready'
-                        WHEN q.lifecycle IN ('ACTIVE', 'BOUND', 'READY')
+                        WHEN LOWER(TRIM(ms.status)) = 'paired'
+                             AND current_pairing.id IS NOT NULL
+                             AND q.lifecycle IN ('ACTIVE', 'BOUND', 'READY')
                              AND latest_action.action_name = 'DSC Download Failed'
                             THEN 'Error'
-                        WHEN q.lifecycle IN ('ACTIVE', 'BOUND', 'READY') THEN 'Waiting for DSC'
+                        WHEN LOWER(TRIM(ms.status)) = 'paired'
+                             AND current_pairing.id IS NOT NULL
+                             AND q.lifecycle IN ('ACTIVE', 'BOUND', 'READY') THEN 'Waiting for DSC'
                         ELSE q.lifecycle
                     END AS qdsd_status
                 FROM qdsd_details q
                 JOIN master_qdsd_status ms
                     ON ms.id = q.status
+                LEFT JOIN LATERAL (
+                    SELECT
+                        p.id,
+                        p.mobile_device_id,
+                        p.binding_no,
+                        p.created_date
+                    FROM qdsd_pairing p
+                    WHERE p.qdsd_id = q.id
+                      AND p.closed_date IS NULL
+                      AND q.mobile_device_id IS NOT NULL
+                      AND p.mobile_device_id = q.mobile_device_id
+                      AND p.binding_no = q.binding_no
+                    ORDER BY
+                        p.created_date DESC NULLS LAST,
+                        p.id DESC
+                    LIMIT 1
+                ) current_pairing ON TRUE
                 LEFT JOIN mobile_device_details m
-                    ON m.id = q.mobile_device_id
+                    ON m.id = current_pairing.mobile_device_id
                 LEFT JOIN subscriber_details s
                     ON s.id = m.subscriber_id
                 LEFT JOIN LATERAL (
                     SELECT c.status
                     FROM qdsd_downloaded_certificates c
                     WHERE c.qdsd_id = q.id
-                    ORDER BY c.downloaded_date DESC NULLS LAST, c.id DESC
+                      AND current_pairing.id IS NOT NULL
+                      AND (
+                          c.pairing_id = current_pairing.id
+                          OR (
+                              c.pairing_id IS NULL
+                              AND c.downloaded_date IS NOT NULL
+                              AND c.downloaded_date >= current_pairing.created_date
+                              AND NOT EXISTS (
+                                  SELECT 1
+                                  FROM qdsd_downloaded_certificates x
+                                  WHERE x.qdsd_id = q.id
+                                    AND x.pairing_id = current_pairing.id
+                              )
+                          )
+                      )
+                    ORDER BY
+                        CASE WHEN c.pairing_id = current_pairing.id THEN 0 ELSE 1 END,
+                        c.downloaded_date DESC NULLS LAST,
+                        c.id DESC
                     LIMIT 1
                 ) cert ON TRUE
                 LEFT JOIN LATERAL (
@@ -83,6 +128,31 @@ public class DashboardRepository {
                     JOIN master_qdsd_action a
                         ON a.id = l.action_id
                     WHERE l.qdsd_id = q.id
+                      AND current_pairing.id IS NOT NULL
+                      AND (
+                          l.pairing_id = current_pairing.id
+                          OR (
+                              l.pairing_id IS NULL
+                              AND l.created_date >= current_pairing.created_date
+                              AND NOT EXISTS (
+                                  SELECT 1
+                                  FROM qdsd_action_log x
+                                  JOIN master_qdsd_action xa
+                                      ON xa.id = x.action_id
+                                  WHERE x.qdsd_id = q.id
+                                    AND x.pairing_id = current_pairing.id
+                                    AND xa.action_name IN (
+                                        'DSC Download Approval Requested',
+                                        'DSC Download Approved',
+                                        'DSC Download Declined',
+                                        'DSC Download Started',
+                                        'DSC Installed',
+                                        'DSC Download Failed',
+                                        'DSC Download Approval Expired'
+                                    )
+                              )
+                          )
+                      )
                       AND a.action_name IN (
                           'DSC Download Approval Requested',
                           'DSC Download Approved',
@@ -92,19 +162,12 @@ public class DashboardRepository {
                           'DSC Download Failed',
                           'DSC Download Approval Expired'
                       )
-                    ORDER BY l.created_date DESC NULLS LAST, l.id DESC
+                    ORDER BY
+                        CASE WHEN l.pairing_id = current_pairing.id THEN 0 ELSE 1 END,
+                        l.created_date DESC NULLS LAST,
+                        l.id DESC
                     LIMIT 1
                 ) latest_action ON TRUE
-                LEFT JOIN LATERAL (
-                    SELECT l.created_date AS paired_at
-                    FROM qdsd_action_log l
-                    JOIN master_qdsd_action a
-                        ON a.id = l.action_id
-                    WHERE l.qdsd_id = q.id
-                      AND a.action_name = 'QDSD Paired'
-                    ORDER BY l.created_date ASC NULLS LAST, l.id ASC
-                    LIMIT 1
-                ) paired ON TRUE
             )
             """;
 
@@ -179,15 +242,16 @@ public class DashboardRepository {
                     SELECT
                         date_trunc(
                             'week',
-                            (sd.created_date AT TIME ZONE 'Asia/Kolkata')
+                            (COALESCE(sd.updated_date, sd.created_date)
+                                AT TIME ZONE 'Asia/Kolkata')
                         )::date AS week_start,
                         COUNT(*) AS total
                     FROM qdsd_signing_details sd
                     CROSS JOIN window_range w
                     WHERE sd.status = :failureStatus
                       AND sd.failure_reason IS NOT NULL
-                      AND sd.created_date >= w.window_start
-                      AND sd.created_date < w.window_end
+                      AND COALESCE(sd.updated_date, sd.created_date) >= w.window_start
+                      AND COALESCE(sd.updated_date, sd.created_date) < w.window_end
                     GROUP BY 1
                 )
                 SELECT
@@ -208,18 +272,34 @@ public class DashboardRepository {
                 .getResultList();
     }
 
-    // Current snapshot. Not paired uses the QDSD Manager chip label.
+    // Current snapshot of mutually exclusive QDSD-status buckets.
     public Object[] getQdsdStatusCounts() {
 
+        // Buckets must sum to total. paired is header-only (pairing dimension).
         String sql = QDSD_STATE + """
                 SELECT
                     COUNT(*),
                     COUNT(*) FILTER (WHERE LOWER(TRIM(pairing_status)) = 'paired'),
-                    COUNT(*) FILTER (WHERE LOWER(TRIM(pairing_status)) = 'not paired'),
+                    COUNT(*) FILTER (WHERE qdsd_status = 'Ready'),
                     COUNT(*) FILTER (WHERE qdsd_status = 'Waiting for DSC'),
                     COUNT(*) FILTER (WHERE qdsd_status = 'Error'),
-                    COUNT(*) FILTER (WHERE qdsd_status = 'Ready'),
-                    COUNT(*) FILTER (WHERE qdsd_status = 'Suspended')
+                    COUNT(*) FILTER (WHERE qdsd_status = 'Suspended'),
+                    COUNT(*) FILTER (WHERE qdsd_status = 'Lost'),
+                    COUNT(*) FILTER (WHERE qdsd_status = 'Personalising'),
+                    COUNT(*) FILTER (WHERE qdsd_status = 'MANUFACTURING'),
+                    COUNT(*) FILTER (WHERE qdsd_status = 'UNASSIGNED'),
+                    COUNT(*) FILTER (
+                        WHERE qdsd_status NOT IN (
+                            'Ready',
+                            'Waiting for DSC',
+                            'Error',
+                            'Suspended',
+                            'Lost',
+                            'Personalising',
+                            'MANUFACTURING',
+                            'UNASSIGNED'
+                        )
+                    )
                 FROM qdsd_state
                 """;
 
@@ -229,6 +309,7 @@ public class DashboardRepository {
     }
 
     // QDSDs with at least two DSC download failures inside the selected range.
+    // Subscriber comes from the pairing that owned each failure.
     public List<Object[]> getRepeatedDownloadFailures(LocalDate from, LocalDate to) {
 
         String sql = """
@@ -243,8 +324,10 @@ public class DashboardRepository {
                     ON a.id = l.action_id
                 JOIN qdsd_details q
                     ON q.id = l.qdsd_id
+                LEFT JOIN qdsd_pairing p
+                    ON p.id = l.pairing_id
                 LEFT JOIN mobile_device_details m
-                    ON m.id = q.mobile_device_id
+                    ON m.id = COALESCE(l.mobile_device_id, p.mobile_device_id)
                 LEFT JOIN subscriber_details s
                     ON s.id = m.subscriber_id
                 WHERE a.action_name = 'DSC Download Failed'
@@ -265,8 +348,7 @@ public class DashboardRepository {
         return datedQuery(sql, from, to).getResultList();
     }
 
-    // Waiting for DSC whose earliest QDSD Paired action is more than 7 days ago.
-    // Devices with no paired action are left out.
+    // Waiting for DSC whose current pairing started more than 7 days ago.
     public List<Object[]> getWaitingOverSevenDays() {
 
         String sql = QDSD_STATE + """
@@ -303,11 +385,11 @@ public class DashboardRepository {
                     COUNT(*) AS total
                 FROM qdsd_signing_details qs
                 WHERE qs.status = :expiredStatus
-                  AND qs.created_date >= (
+                  AND COALESCE(qs.updated_date, qs.expires_at, qs.created_date) >= (
                       CAST(CAST(:fromDate AS date) AS timestamp)
                           AT TIME ZONE 'Asia/Kolkata'
                   )
-                  AND qs.created_date < (
+                  AND COALESCE(qs.updated_date, qs.expires_at, qs.created_date) < (
                       CAST((CAST(:toDate AS date) + 1) AS timestamp)
                           AT TIME ZONE 'Asia/Kolkata'
                   )

@@ -12,17 +12,25 @@ public class DashboardResponse {
 
     private final long qdsdTotal;
     private final long paired;
-    private final long notPaired;
+    private final long ready;
     private final long waitingForDsc;
     private final long downloadFailedStatus;
-    private final long ready;
     private final long suspended;
+    private final long lost;
+    private final long personalising;
+    private final long manufacturing;
+    private final long unassigned;
+    private final long otherStatus;
 
     private final int readyPercent;
     private final int waitingPercent;
     private final int downloadFailedPercent;
-    private final int notPairedPercent;
     private final int suspendedPercent;
+    private final int lostPercent;
+    private final int personalisingPercent;
+    private final int manufacturingPercent;
+    private final int unassignedPercent;
+    private final int otherStatusPercent;
 
     private final List<String> weekLabels;
     private final List<Long> downloadSucceededByWeek;
@@ -46,16 +54,24 @@ public class DashboardResponse {
             int successRate,
             long qdsdTotal,
             long paired,
-            long notPaired,
+            long ready,
             long waitingForDsc,
             long downloadFailedStatus,
-            long ready,
             long suspended,
+            long lost,
+            long personalising,
+            long manufacturing,
+            long unassigned,
+            long otherStatus,
             int readyPercent,
             int waitingPercent,
             int downloadFailedPercent,
-            int notPairedPercent,
             int suspendedPercent,
+            int lostPercent,
+            int personalisingPercent,
+            int manufacturingPercent,
+            int unassignedPercent,
+            int otherStatusPercent,
             List<String> weekLabels,
             List<Long> downloadSucceededByWeek,
             List<Long> downloadFailedByWeek,
@@ -75,16 +91,24 @@ public class DashboardResponse {
         this.successRate = successRate;
         this.qdsdTotal = qdsdTotal;
         this.paired = paired;
-        this.notPaired = notPaired;
+        this.ready = ready;
         this.waitingForDsc = waitingForDsc;
         this.downloadFailedStatus = downloadFailedStatus;
-        this.ready = ready;
         this.suspended = suspended;
+        this.lost = lost;
+        this.personalising = personalising;
+        this.manufacturing = manufacturing;
+        this.unassigned = unassigned;
+        this.otherStatus = otherStatus;
         this.readyPercent = readyPercent;
         this.waitingPercent = waitingPercent;
         this.downloadFailedPercent = downloadFailedPercent;
-        this.notPairedPercent = notPairedPercent;
         this.suspendedPercent = suspendedPercent;
+        this.lostPercent = lostPercent;
+        this.personalisingPercent = personalisingPercent;
+        this.manufacturingPercent = manufacturingPercent;
+        this.unassignedPercent = unassignedPercent;
+        this.otherStatusPercent = otherStatusPercent;
         this.weekLabels = weekLabels;
         this.downloadSucceededByWeek = downloadSucceededByWeek;
         this.downloadFailedByWeek = downloadFailedByWeek;
@@ -146,8 +170,8 @@ public class DashboardResponse {
         return paired;
     }
 
-    public long getNotPaired() {
-        return notPaired;
+    public long getReady() {
+        return ready;
     }
 
     public long getWaitingForDsc() {
@@ -158,12 +182,33 @@ public class DashboardResponse {
         return downloadFailedStatus;
     }
 
-    public long getReady() {
-        return ready;
-    }
-
     public long getSuspended() {
         return suspended;
+    }
+
+    public long getLost() {
+        return lost;
+    }
+
+    public long getPersonalising() {
+        return personalising;
+    }
+
+    public long getManufacturing() {
+        return manufacturing;
+    }
+
+    public long getUnassigned() {
+        return unassigned;
+    }
+
+    public long getOtherStatus() {
+        return otherStatus;
+    }
+
+    public long getStatusBarTotal() {
+        return ready + waitingForDsc + downloadFailedStatus + suspended
+                + lost + personalising + manufacturing + unassigned + otherStatus;
     }
 
     public int getReadyPercent() {
@@ -178,12 +223,28 @@ public class DashboardResponse {
         return downloadFailedPercent;
     }
 
-    public int getNotPairedPercent() {
-        return notPairedPercent;
-    }
-
     public int getSuspendedPercent() {
         return suspendedPercent;
+    }
+
+    public int getLostPercent() {
+        return lostPercent;
+    }
+
+    public int getPersonalisingPercent() {
+        return personalisingPercent;
+    }
+
+    public int getManufacturingPercent() {
+        return manufacturingPercent;
+    }
+
+    public int getUnassignedPercent() {
+        return unassignedPercent;
+    }
+
+    public int getOtherStatusPercent() {
+        return otherStatusPercent;
     }
 
     public List<String> getWeekLabels() {

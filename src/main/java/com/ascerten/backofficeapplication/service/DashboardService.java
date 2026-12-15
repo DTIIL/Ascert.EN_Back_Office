@@ -3,6 +3,7 @@ package com.ascerten.backofficeapplication.service;
 import com.ascerten.backofficeapplication.dto.DashboardAttentionItem;
 import com.ascerten.backofficeapplication.dto.DashboardResponse;
 import com.ascerten.backofficeapplication.repository.DashboardRepository;
+import com.ascerten.backofficeapplication.util.PiiMasking;
 
 import org.springframework.stereotype.Service;
 
@@ -109,11 +110,15 @@ public class DashboardService {
 
         long qdsdTotal = toLong(statuses[0]);
         long paired = toLong(statuses[1]);
-        long notPaired = toLong(statuses[2]);
+        long ready = toLong(statuses[2]);
         long waiting = toLong(statuses[3]);
         long downloadFailedStatus = toLong(statuses[4]);
-        long ready = toLong(statuses[5]);
-        long suspended = toLong(statuses[6]);
+        long suspended = toLong(statuses[5]);
+        long lost = toLong(statuses[6]);
+        long personalising = toLong(statuses[7]);
+        long manufacturing = toLong(statuses[8]);
+        long unassigned = toLong(statuses[9]);
+        long otherStatus = toLong(statuses[10]);
 
         List<DashboardAttentionItem> attention = new ArrayList<>();
         attention.addAll(downloadAttention(from, to));
@@ -134,16 +139,24 @@ public class DashboardService {
                 successRate,
                 qdsdTotal,
                 paired,
-                notPaired,
+                ready,
                 waiting,
                 downloadFailedStatus,
-                ready,
                 suspended,
+                lost,
+                personalising,
+                manufacturing,
+                unassigned,
+                otherStatus,
                 percent(ready, qdsdTotal),
                 percent(waiting, qdsdTotal),
                 percent(downloadFailedStatus, qdsdTotal),
-                percent(notPaired, qdsdTotal),
                 percent(suspended, qdsdTotal),
+                percent(lost, qdsdTotal),
+                percent(personalising, qdsdTotal),
+                percent(manufacturing, qdsdTotal),
+                percent(unassigned, qdsdTotal),
+                percent(otherStatus, qdsdTotal),
                 labels,
                 downloadOk,
                 downloadBad,
@@ -177,7 +190,7 @@ public class DashboardService {
             String attempt = formatAttempt(row[4]);
             String detail = join(
                     " · ",
-                    text(row[1]),
+                    PiiMasking.name(text(row[1])),
                     text(row[2]),
                     attempt.isBlank() ? "" : "last attempt " + attempt
             );
@@ -210,7 +223,7 @@ public class DashboardService {
         String oldest = join(
                 " · ",
                 maskId(text(row[1])),
-                text(row[2]),
+                PiiMasking.name(text(row[2])),
                 row[3] == null ? "" : "paired " + formatPairedDay(row[3])
         );
 

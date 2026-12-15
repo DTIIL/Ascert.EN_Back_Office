@@ -75,7 +75,7 @@
                         <dd>
                             <c:choose>
                                 <c:when test="${not empty profileEmail}">
-                                    <a href="mailto:${fn:escapeXml(profileEmail)}"><c:out value="${profileEmail}"/></a>
+                                    <c:out value="${profileEmail}"/>
                                 </c:when>
                                 <c:otherwise>—</c:otherwise>
                             </c:choose>
@@ -147,7 +147,7 @@
                         </div>
                         <div class="user-field">
                             <label for="profileEmailInput">Work email</label>
-                            <input id="profileEmailInput" type="email" value="<c:out value='${profileEmail}'/>" readonly>
+                            <input id="profileEmailInput" type="email" value="<c:out value='${profileEmailFull}'/>" readonly>
                         </div>
                         <div class="user-field">
                             <label for="profileMobileInput">Mobile number</label>

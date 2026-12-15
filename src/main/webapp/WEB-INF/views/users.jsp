@@ -39,13 +39,6 @@
             </div>
         </c:if>
 
-        <c:if test="${not empty generatedPassword}">
-            <div class="users-message success">
-                <strong>Generated Password:</strong>
-                <c:out value="${generatedPassword}"/>
-            </div>
-        </c:if>
-
         <c:if test="${not empty error}">
             <div class="users-message error">
                 <c:out value="${error}"/>
@@ -73,7 +66,7 @@
                     <input class="custom-input"
                            type="search"
                            id="userSearch"
-                           placeholder="Search name, username, email, or role"
+                           placeholder="Search name, email, or role"
                            aria-label="Search users">
                 </div>
 
@@ -109,21 +102,18 @@
                             <tr class="data-row"
                                 data-href="${ctx}/user?editId=${user.id}"
                                 data-filter="${statusLabel}"
-                                data-user-id="${user.id}"
-                                data-username="<c:out value='${user.username}'/>">
+                                data-user-id="${user.id}">
                                 <td>
                                     <div class="cell-title"><c:out value="${user.name}" default="—"/></div>
                                     <div class="cell-sub">
-                                        <c:out value="${user.username}" default="—"/>
-                                        ·
-                                        <c:out value="${user.emailId}" default="—"/>
+                                        <c:out value="${pii.email(user.emailId)}" default="—"/>
                                     </div>
                                 </td>
                                 <td>
                                     <c:out value="${assignedRole.userRole}" default="—"/>
                                     <c:if test="${not empty assignedRole && assignedRole.active != 1}"> (inactive)</c:if>
                                 </td>
-                                <td><c:out value="${user.mobileNumber}" default="—"/></td>
+                                <td><c:out value="${pii.mobile(user.mobileNumber)}" default="—"/></td>
                                 <td>
                                     <span class="status-pill tone-${statusTone}"><c:out value="${statusLabel}"/></span>
                                 </td>
@@ -141,7 +131,6 @@
                                                 <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}">
                                                 <input type="hidden" name="id" value="${user.id}">
                                                 <input type="hidden" name="name" value="<c:out value='${user.name}'/>">
-                                                <input type="hidden" name="username" value="<c:out value='${user.username}'/>">
                                                 <input type="hidden" name="emailId" value="<c:out value='${user.emailId}'/>">
                                                 <input type="hidden" name="mobileNumber" value="<c:out value='${user.mobileNumber}'/>">
                                                 <input type="hidden" name="userRole" value="${user.userRole}">
@@ -235,11 +224,6 @@
                             <label for="fullName">Full name</label>
                             <input id="fullName" name="name" type="text" placeholder="Enter full name" autocomplete="off" value="<c:out value='${editingUser.name}'/>" class="${empty fieldErrors.fullName ? '' : 'is-invalid'}" aria-describedby="fullName-error">
                             <span class="field-error" id="fullName-error" aria-live="polite"><c:out value="${fieldErrors.fullName}"/></span>
-                        </div>
-                        <div class="user-field">
-                            <label for="username">Username</label>
-                            <input id="username" name="username" type="text" placeholder="Enter username" maxlength="25" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" value="<c:out value='${enteredUsername != null ? enteredUsername : editingUser.username}'/>" class="${empty fieldErrors.username ? '' : 'is-invalid'}" aria-describedby="username-error">
-                            <span class="field-error" id="username-error" aria-live="polite"><c:out value="${fieldErrors.username}"/></span>
                         </div>
                         <div class="user-field">
                             <label for="email">Work email</label>
@@ -513,65 +497,10 @@
         setUserAction();
     }
 
-    const usernameInput = document.getElementById("username");
-    const usernameError = document.getElementById("username-error");
-
-    function usernameTaken(value) {
-        const editingId = userForm ? (userForm.dataset.editingId || "") : "";
-        const normalized = value.trim().toLowerCase();
-        return allRows.some(function(row) {
-            const existing = (row.dataset.username || "").trim().toLowerCase();
-            if (existing === "" || existing !== normalized) {
-                return false;
-            }
-            return String(row.dataset.userId || "") !== String(editingId);
-        });
-    }
-
-    function validateUsername() {
-        if (!usernameInput) {
-            return "";
-        }
-        const value = usernameInput.value.trim();
-        if (value === "") {
-            return "Please enter a username.";
-        }
-        if (!/^[A-Za-z0-9._-]{1,25}$/.test(value)) {
-            return "Username can contain only letters, numbers, dots, underscores, and hyphens, up to 25 characters.";
-        }
-        if (usernameTaken(value)) {
-            return "A user with this username already exists.";
-        }
-        return "";
-    }
-
-    function showUsernameError(message) {
-        if (!usernameInput || !usernameError) {
-            return;
-        }
-        usernameError.textContent = message;
-        usernameInput.classList.toggle("is-invalid", message !== "");
-    }
-
-    if (usernameInput) {
-        usernameInput.addEventListener("input", function() {
-            if (usernameError && usernameError.textContent !== "") {
-                showUsernameError(validateUsername());
-            }
-        });
-    }
-
     if (userForm) {
         userForm.addEventListener("submit", function(event) {
             if (factoryChoice && factoryChoice.checked) {
                 event.preventDefault();
-                return;
-            }
-            const message = validateUsername();
-            if (message !== "") {
-                event.preventDefault();
-                showUsernameError(message);
-                usernameInput.focus();
             }
         });
     }

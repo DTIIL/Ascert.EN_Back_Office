@@ -41,6 +41,12 @@ public class LoginAuditService {
 
     public static final String FAILURE_SSO_REJECTED = "SSO_REJECTED";
 
+    public static final String FAILURE_NOT_REGISTERED = "NOT_REGISTERED";
+
+    public static final String FAILURE_PENDING = "ACCOUNT_PENDING";
+
+    public static final String FAILURE_UNSUPPORTED_ROLE = "UNSUPPORTED_ROLE";
+
     public static final String SESSION_LOGIN_AUDIT_ID = "loginAuditId";
 
     private static final Duration SESSION_LIFETIME = Duration.ofHours(1);
@@ -57,7 +63,10 @@ public class LoginAuditService {
             FAILURE_AUTHENTICATION,
             FAILURE_INACTIVE,
             FAILURE_SSO_IDENTITY_MISSING,
-            FAILURE_SSO_REJECTED
+            FAILURE_SSO_REJECTED,
+            FAILURE_NOT_REGISTERED,
+            FAILURE_PENDING,
+            FAILURE_UNSUPPORTED_ROLE
     );
 
     private static final Logger log = LoggerFactory.getLogger(LoginAuditService.class);

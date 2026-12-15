@@ -252,8 +252,7 @@
                             <!-- Provisioning Columns -->
                             <c:if test="${reportType == 'provisioning'}">
 
-                                <th data-sortable="true">QDSD ID</th>
-                                <th data-sortable="true">Device ID</th>
+                                <th data-sortable="true">Serial Number</th>
                                 <th data-sortable="true">Device Model</th>
                                 <th data-sortable="true">Current Stage</th>
                                 <th data-sortable="true">Status</th>
@@ -277,11 +276,10 @@
                                 <th data-sortable="true">Record ID</th>
 
                                 <c:if test="${reportType == 'usage' or reportType == 'failure' or reportType == 'device' or reportType == 'download' or reportType == 'signing'}">
-                                    <th data-sortable="true">QDSD ID</th>
+                                    <th data-sortable="true">Serial Number</th>
                                 </c:if>
 
                                 <c:if test="${reportType != 'usage'}">
-                                    <th data-sortable="true">Device ID</th>
                                     <th data-sortable="true">Device Model</th>
                                 </c:if>
 
@@ -306,7 +304,6 @@
                                     </c:when>
 
                                     <c:when test="${reportType == 'download'}">
-                                        <th data-sortable="true">Serial Number</th>
                                         <th data-sortable="true">Certificate Type</th>
                                         <th data-sortable="true">Status</th>
                                         <th data-sortable="true">Downloaded Date</th>
@@ -341,7 +338,6 @@
                                 <c:if test="${reportType == 'provisioning'}">
 
                                     <td><c:out value="${item.qdsdId}" default="—"/></td>
-                                    <td><c:out value="${item.deviceId}" default="—"/></td>
                                     <td><c:out value="${item.deviceModel}" default="—"/></td>
                                     <td><c:out value="${item.lifecycle}" default="—"/></td>
 
@@ -413,7 +409,6 @@
                                     </c:if>
 
                                     <c:if test="${reportType != 'usage'}">
-                                        <td><c:out value="${item.deviceId}" default="—"/></td>
                                         <td><c:out value="${item.deviceModel}" default="—"/></td>
                                     </c:if>
 
@@ -498,7 +493,6 @@
 
                                         <c:when test="${reportType == 'download'}">
 
-                                            <td><c:out value="${item.serialNumber}" default="—"/></td>
                                             <td><c:out value="${item.certificateType}" default="—"/></td>
 
                                             <td>
@@ -673,7 +667,9 @@
                 allRows.map(row => {
                     const actionCell = reportType === "usage"
                         ? row.cells[2]
-                        : row.cells[4];
+                        : reportType === "failure"
+                            ? row.cells[3]
+                            : row.cells[4];
 
                     return actionCell
                         ? actionCell.innerText.trim()
@@ -682,7 +678,9 @@
             )
         ].sort((a, b) => a.localeCompare(b));
 
-        actionFilter.innerHTML = '<option value="">All Actions</option>';
+        actionFilter.innerHTML = reportType === "failure"
+            ? '<option value="">All Failure Events</option>'
+            : '<option value="">All Actions</option>';
 
         actions.forEach(action => {
             const option = document.createElement("option");
@@ -696,12 +694,12 @@
     // Get the date column index for the current report type
     function getDateCellIndex() {
         switch (reportType) {
-            case "provisioning": return 5;
+            case "provisioning": return 4;
             case "usage": return 3;
-            case "device": return 7;
-            case "failure": return 5;
-            case "download": return 7;
-            case "signing": return 8;
+            case "device": return 6;
+            case "failure": return 4;
+            case "download": return 5;
+            case "signing": return 7;
             case "users": return 4;
             default: return -1;
         }
@@ -795,7 +793,11 @@
 
             if (selectedAction !== "") {
 
-                const actionCellIndex = reportType === "usage" ? 2 : 4;
+                const actionCellIndex = reportType === "usage"
+                    ? 2
+                    : reportType === "failure"
+                        ? 3
+                        : 4;
 
                 const actionText = row.cells[actionCellIndex]
                     ? row.cells[actionCellIndex].innerText.trim().toLowerCase()

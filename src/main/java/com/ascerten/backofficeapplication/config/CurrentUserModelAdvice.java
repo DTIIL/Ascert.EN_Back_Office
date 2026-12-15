@@ -15,16 +15,22 @@ public class CurrentUserModelAdvice {
 
     private final RoleAccessService roleAccessService;
     private final UserRepository userRepository;
+    private final PiiMaskingBean piiMaskingBean;
 
     public CurrentUserModelAdvice(
             RoleAccessService roleAccessService,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            PiiMaskingBean piiMaskingBean) {
         this.roleAccessService = roleAccessService;
         this.userRepository = userRepository;
+        this.piiMaskingBean = piiMaskingBean;
     }
 
     @ModelAttribute
     public void addCurrentUser(HttpServletRequest request, Model model) {
+
+        // Available on every view for display masking.
+        model.addAttribute("pii", piiMaskingBean);
 
         HttpSession session = request.getSession(false);
 
@@ -90,7 +96,10 @@ public class CurrentUserModelAdvice {
             return "";
         }
         return userRepository.findById(id)
-                .map(user -> user.getEmailId() == null ? "" : user.getEmailId())
+                .map(user -> {
+                    String email = user.getEmailId() == null ? "" : user.getEmailId();
+                    return piiMaskingBean.email(email);
+                })
                 .orElse("");
     }
 }
