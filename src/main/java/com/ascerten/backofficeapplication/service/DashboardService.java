@@ -3,6 +3,7 @@ package com.ascerten.backofficeapplication.service;
 import com.ascerten.backofficeapplication.dto.DashboardAttentionItem;
 import com.ascerten.backofficeapplication.dto.DashboardResponse;
 import com.ascerten.backofficeapplication.repository.DashboardRepository;
+import com.ascerten.backofficeapplication.util.PiiMasking;
 
 import org.springframework.stereotype.Service;
 
@@ -181,7 +182,7 @@ public class DashboardService {
         for (Object[] row : dashboardRepository.getRepeatedDownloadFailures(from, to)) {
             long failures = toLong(row[3]);
             String times = failures == 1 ? "time" : "times";
-            String title = maskId(text(row[0]))
+            String title = displayId(text(row[0]))
                     + " · DSC download failed "
                     + failures
                     + " "
@@ -189,7 +190,7 @@ public class DashboardService {
             String attempt = formatAttempt(row[4]);
             String detail = join(
                     " · ",
-                    text(row[1]),
+                    PiiMasking.name(text(row[1])),
                     text(row[2]),
                     attempt.isBlank() ? "" : "last attempt " + attempt
             );
@@ -221,8 +222,8 @@ public class DashboardService {
 
         String oldest = join(
                 " · ",
-                maskId(text(row[1])),
-                text(row[2]),
+                displayId(text(row[1])),
+                PiiMasking.name(text(row[2])),
                 row[3] == null ? "" : "paired " + formatPairedDay(row[3])
         );
 
@@ -327,15 +328,11 @@ public class DashboardService {
         return start.format(DAY_MONTH_YEAR) + "–" + end.format(DAY_MONTH_YEAR);
     }
 
-    private static String maskId(String id) {
+    private static String displayId(String id) {
         if (id == null || id.isBlank()) {
             return "Unknown";
         }
-        String trimmed = id.trim();
-        String tail = trimmed.length() <= 4
-                ? trimmed
-                : trimmed.substring(trimmed.length() - 4);
-        return "•••• " + tail;
+        return id.trim();
     }
 
     private static String join(String separator, String... parts) {

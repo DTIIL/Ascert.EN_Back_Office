@@ -1,9 +1,7 @@
-
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
-
 <!DOCTYPE html>
 <html>
 <head>
@@ -12,360 +10,164 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=16">
-
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=37">
 </head>
-
 <body>
+<c:set var="life" value="${fn:toLowerCase(empty device.lifecycle ? '' : device.lifecycle)}"/>
+<c:set var="stat" value="${fn:toLowerCase(empty device.status ? '' : device.status)}"/>
+<c:set var="current" value="1"/>
+<c:if test="${fn:contains(life, 'register')}"><c:set var="current" value="2"/></c:if>
+<c:if test="${fn:contains(life, 'personal') or fn:contains(life, 'lock')}"><c:set var="current" value="3"/></c:if>
+<c:if test="${stat eq 'paired'}"><c:set var="current" value="4"/></c:if>
+<c:set var="failed" value="${fn:contains(stat, 'fail') or stat eq 'lost'}"/>
 
 <section class="app-shell">
-
     <%@ include file="/WEB-INF/views/common/sidenav.jsp" %>
-
     <main class="app-content">
-
-            <section class="factory-details-page">
-
-                <!-- Page Header -->
-                <div class="detail-header-section">
-
-                    <a href="${pageContext.request.contextPath}/factoryprovising"
-                       class="back-to-dashboard">
-                        ← Back to provisioning
-                    </a>
-
-                    <span>
-                        Last update:
-                        <span class="device-last-updated">
-                            <c:choose>
-                                <c:when test="${not empty device.updatedAt}">
-                                    <c:out value="${device.updatedAt}"/>
-                                </c:when>
-                                <c:otherwise>
-                                    <c:out value="${device.createdAt}"/>
-                                </c:otherwise>
-                            </c:choose>
-                        </span>
-                    </span>
-
+        <section class="fp-detail">
+            <header class="fp-detail-bar">
+                <div>
+                    <nav class="fp-crumb" aria-label="Breadcrumb">
+                        <a href="${pageContext.request.contextPath}/factoryprovising">Factory provisioning</a>
+                        <span aria-hidden="true">&gt;</span>
+                        <span><c:out value="${device.deviceId}"/></span>
+                    </nav>
+                    <h1><c:out value="${device.deviceId}"/></h1>
+                    <p>SE <c:out value="${empty device.secureElementId ? '—' : device.secureElementId}"/> · <c:out value="${empty device.factoryId ? '—' : device.factoryId}"/></p>
                 </div>
+                <span class="fp-updated">Last updated <span class="device-last-updated"><c:out value="${empty device.updatedAt ? device.createdAt : device.updatedAt}" default="—"/></span></span>
+            </header>
 
-                <div class="factory-page-title">
-                    <h1>Factory Provisioning Details</h1>
-                </div>
-
-                <!-- Summary Card -->
-                <div class="summary-card">
-
-                    <div class="summary-details">
-
-                        <div class="summary-content">
-                            <span>Serial Number</span>
-                            <span class="body-span">
-                                <c:out value="${device.deviceId}"/>
-                            </span>
-                        </div>
-
-                        <div class="summary-content">
-                            <span>Secure Element ID</span>
-                            <span class="body-span">
-                                <c:out value="${device.secureElementId}" default="—"/>
-                            </span>
-                        </div>
-
-                        <div class="summary-content">
-                            <span>Factory ID</span>
-                            <span class="body-span">
-                                <c:out value="${device.factoryId}" default="—"/>
-                            </span>
-                        </div>
-
-                        <div class="summary-content">
-                            <span>Current Stage</span>
-                            <span class="body-span">
-                                <c:out value="${device.lifecycle}"/>
-                            </span>
-                        </div>
-
-                        <div class="summary-content">
-                            <span>Provisioning Status</span>
-                            <c:choose>
-                                <c:when test="${device.status eq 'Paired'}">
-                                    <span class="status-pill tone-success">Paired</span>
-                                </c:when>
-                                <c:when test="${device.status eq 'Not Paired'}">
-                                    <span class="status-pill tone-warning">Not Paired</span>
-                                </c:when>
-                                <c:when test="${device.status eq 'Suspended'}">
-                                    <span class="status-pill tone-danger">Suspended</span>
-                                </c:when>
-                                <c:when test="${device.status eq 'Lost'}">
-                                    <span class="status-pill tone-neutral">Lost</span>
-                                </c:when>
-                                <c:when test="${device.status eq 'Personalising'}">
-                                    <span class="status-pill tone-neutral">Personalising</span>
-                                </c:when>
-                                <c:otherwise>
-                                    <span class="status-pill tone-neutral">
-                                        <c:out value="${device.status}" default="—"/>
-                                    </span>
-                                </c:otherwise>
-                            </c:choose>
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <!-- Device Information and Key Details -->
-                <div class="device-overview-grid">
-
-                    <section class="detail-section">
-
-                        <div class="detail-section-header">
-                            Device Information
-                        </div>
-
-                        <div class="device-info-content">
-
-                            <div class="device-info-item">
-                                <span class="info-label">Serial Number</span>
-                                <span class="info-value">
-                                    <c:out value="${device.deviceId}" default="—"/>
-                                </span>
+            <div class="fp-detail-grid">
+                <article class="fp-card fp-stepper">
+                    <h2>Provisioning stages</h2>
+                    <ol>
+                        <li class="${current gt 1 ? 'is-done' : (failed and current eq 1 ? 'is-failed' : 'is-current')}">
+                            <span class="fp-node" aria-hidden="true">1</span>
+                            <div>
+                                <div class="fp-step-head">
+                                    <strong>1 · Build and identify</strong>
+                                    <em class="qdsd-pill ${current gt 1 ? 'is-success' : (failed and current eq 1 ? 'is-danger' : 'is-info')}"><i></i><c:out value="${current gt 1 ? 'Completed' : (failed and current eq 1 ? 'Failed' : 'In progress')}"/></em>
+                                </div>
+                                <p>
+                                    <c:choose>
+                                        <c:when test="${empty device.firmwareVersion}">Firmware version is not on file.</c:when>
+                                        <c:otherwise>Firmware version <c:out value="${device.firmwareVersion}"/>.</c:otherwise>
+                                    </c:choose>
+                                </p>
                             </div>
-
-                            <div class="device-info-item">
-                                <span class="info-label">Factory ID</span>
-                                <span class="info-value">
-                                    <c:out value="${device.factoryId}" default="—"/>
-                                </span>
+                        </li>
+                        <li class="${current gt 2 ? 'is-done' : (current lt 2 ? 'is-wait' : (failed ? 'is-failed' : 'is-current'))}">
+                            <span class="fp-node" aria-hidden="true">2</span>
+                            <div>
+                                <div class="fp-step-head">
+                                    <strong>2 · Register with the cloud</strong>
+                                    <em class="qdsd-pill ${current gt 2 ? 'is-success' : (current lt 2 ? 'is-neutral' : (failed ? 'is-danger' : 'is-info'))}"><i></i><c:out value="${current gt 2 ? 'Completed' : (current lt 2 ? 'Pending' : (failed ? 'Failed' : 'In progress'))}"/></em>
+                                </div>
+                                <p>
+                                    <c:choose>
+                                        <c:when test="${not empty device.vendorAttestation}">Vendor attestation is on file.</c:when>
+                                        <c:when test="${failed and current eq 2}">Vendor attestation did not verify.</c:when>
+                                        <c:otherwise>Vendor attestation is not on file yet.</c:otherwise>
+                                    </c:choose>
+                                </p>
                             </div>
-
-                            <div class="device-info-item">
-                                <span class="info-label">Secure Element ID</span>
-                                <span class="info-value">
-                                    <c:out value="${device.secureElementId}" default="—"/>
-                                </span>
+                        </li>
+                        <li class="${current gt 3 ? 'is-done' : (current lt 3 ? 'is-wait' : (failed ? 'is-failed' : 'is-current'))}">
+                            <span class="fp-node" aria-hidden="true">3</span>
+                            <div>
+                                <div class="fp-step-head">
+                                    <strong>3 · Personalise and lock</strong>
+                                    <em class="qdsd-pill ${current gt 3 ? 'is-success' : (current lt 3 ? 'is-neutral' : (failed ? 'is-danger' : 'is-info'))}"><i></i><c:out value="${current gt 3 ? 'Completed' : (current lt 3 ? 'Pending' : (failed ? 'Failed' : 'In progress'))}"/></em>
+                                </div>
+                                <p>Binding <c:out value="${device.bindingNo}" default="0"/> · Counter <c:out value="${device.signCounter}" default="0"/> · Keygen <c:out value="${device.keygenCounter}" default="0"/>.</p>
                             </div>
+                        </li>
+                    </ol>
+                </article>
 
-                            <div class="device-info-item">
-                                <span class="info-label">Device State</span>
-                                <span class="info-value">
-                                    <c:out value="${device.lifecycle}"/>
-                                </span>
-                            </div>
-
-                            <div class="device-info-item">
-                                <span class="info-label">Firmware Version</span>
-                                <span class="info-value">
-                                    <c:out value="${device.firmwareVersion}"
-                                           default="—"/>
-                                </span>
-                            </div>
-
-                        </div>
-
-                    </section>
-
-                    <section class="detail-section">
-
-                        <div class="detail-section-header">
-                            Key Details
-                        </div>
-
-                        <div class="key-details-content">
-
-                            <div class="key-details-item">
-                                <span class="info-label">Device Public Key</span>
-                                <span class="info-value key-value">
+                <div class="fp-side">
+                    <article class="fp-card">
+                        <h2>Device</h2>
+                        <dl>
+                            <div><dt>Serial Number</dt><dd><c:out value="${device.deviceId}" default="—"/></dd></div>
+                            <div><dt>Secure element</dt><dd><c:out value="${empty device.secureElementId ? '—' : device.secureElementId}"/></dd></div>
+                            <div><dt>Factory</dt><dd><c:out value="${device.factoryId}" default="—"/></dd></div>
+                            <div><dt>Device state</dt><dd><c:out value="${empty device.status ? device.lifecycle : device.status}" default="—"/></dd></div>
+                            <div><dt>Lifecycle</dt><dd><c:out value="${device.lifecycle}" default="—"/></dd></div>
+                            <div><dt>Firmware</dt><dd><c:out value="${device.firmwareVersion}" default="—"/></dd></div>
+                        </dl>
+                    </article>
+                    <article class="fp-card">
+                        <h2>Keys &amp; attestation</h2>
+                        <dl>
+                            <div>
+                                <dt>Device public key</dt>
+                                <dd>
                                     <c:choose>
                                         <c:when test="${not empty device.publicKey}">
-                                            Available
+                                            <span class="fp-key"><c:out value="${device.publicKey}"/></span>
+                                            <button type="button" class="fp-copy" data-copy="<c:out value='${device.publicKey}'/>" aria-label="Copy public key">Copy</button>
                                         </c:when>
                                         <c:otherwise>—</c:otherwise>
                                     </c:choose>
-                                </span>
+                                </dd>
                             </div>
-
-                            <div class="key-details-item">
-                                <span class="info-label">QC Data</span>
-                                <span class="info-value">
+                            <div>
+                                <dt>Attestation</dt>
+                                <dd>
                                     <c:choose>
-                                        <c:when test="${not empty device.qcData}">
-                                            Available
-                                        </c:when>
+                                        <c:when test="${not empty device.vendorAttestation}">On file <em class="qdsd-pill is-success"><i></i>Verified</em></c:when>
+                                        <c:when test="${failed}">Not verified <em class="qdsd-pill is-danger"><i></i>Failed</em></c:when>
                                         <c:otherwise>—</c:otherwise>
                                     </c:choose>
-                                </span>
+                                </dd>
                             </div>
-
-                            <div class="key-details-item">
-                                <span class="info-label">Binding Number</span>
-                                <span class="info-value">
-                                    <c:out value="${device.bindingNo}"/>
-                                </span>
+                            <div><dt>QC data</dt><dd><c:out value="${empty device.qcData ? '—' : 'Available'}"/></dd></div>
+                            <div><dt>Binding number</dt><dd><c:out value="${device.bindingNo}" default="0"/></dd></div>
+                            <div><dt>Counter</dt><dd><c:out value="${device.signCounter}" default="0"/></dd></div>
+                            <div><dt>Keygen counter</dt><dd><c:out value="${device.keygenCounter}" default="0"/></dd></div>
+                        </dl>
+                        <c:if test="${not empty device.vendorAttestation or not empty device.qcData}">
+                            <div class="fp-raw">
+                                <c:if test="${not empty device.vendorAttestation}"><pre><c:out value="${device.vendorAttestation}"/></pre></c:if>
+                                <c:if test="${not empty device.qcData}"><pre><c:out value="${device.qcData}"/></pre></c:if>
                             </div>
-
-                            <div class="key-details-item">
-                                <span class="info-label">Counter</span>
-                                <span class="info-value">
-                                    <c:out value="${device.signCounter}"/>
-                                </span>
-                            </div>
-
-                            <div class="key-details-item">
-                                <span class="info-label">Keygen Counter</span>
-                                <span class="info-value">
-                                    <c:out value="${device.keygenCounter}"/>
-                                </span>
-                            </div>
-
-                        </div>
-
-                    </section>
-
+                        </c:if>
+                    </article>
                 </div>
-
-                <!-- Provisioning Stages -->
-                <section class="detail-section table-section">
-
-                    <div class="detail-section-header">
-                        Provisioning Stages
-                    </div>
-
-                    <div class="unavailable-message">
-                        No provisioning stage history available.
-                    </div>
-
-                </section>
-
-                <!-- Provisioning Events -->
-                <section class="detail-section table-section">
-
-                    <div class="detail-section-header">
-                        Provisioning Events
-                    </div>
-
-                    <div class="unavailable-message">
-                        No provisioning event history available.
-                    </div>
-
-                </section>
-
-                <!-- Device Key Information -->
-                <section class="detail-section table-section">
-
-                    <div class="detail-section-header">
-                        Device Key Information
-                    </div>
-
-                    <div class="key-data-content">
-
-                        <div class="key-data-item">
-                            <span class="info-label">Public Key</span>
-                            <pre><c:out value="${device.publicKey}"
-                                       default="—"/></pre>
-                        </div>
-
-                        <div class="key-data-item">
-                            <span class="info-label">Vendor Attestation</span>
-                            <pre><c:out value="${device.vendorAttestation}"
-                                       default="—"/></pre>
-                        </div>
-
-                        <div class="key-data-item">
-                            <span class="info-label">QC Data</span>
-                            <pre><c:out value="${device.qcData}"
-                                       default="—"/></pre>
-                        </div>
-
-                    </div>
-
-                </section>
-
-            </section>
-
-        </main>
+            </div>
+        </section>
+    </main>
 </section>
-
 <script>
-
-// User menu
-function toggleUserMenu() {
-
-    const menu = document.getElementById("logoutMenu");
-    const button = document.querySelector(".user-chip");
-
-    menu.hidden = !menu.hidden;
-
-    button.setAttribute("aria-expanded", String(!menu.hidden));
-}
-
-// Close user menu when clicking outside
-document.addEventListener("click", function(event) {
-
-    const menu = document.getElementById("logoutMenu");
-    const userMenu = document.querySelector(".user-menu");
-    const button = document.querySelector(".user-chip");
-
-    if (!userMenu.contains(event.target)) {
-
-        menu.hidden = true;
-
-        button.setAttribute("aria-expanded", "false");
-    }
-
-});
-
-// Close user menu with Escape
-document.addEventListener("keydown", function(event) {
-
-    if (event.key === "Escape") {
-
+    function toggleUserMenu() {
         const menu = document.getElementById("logoutMenu");
-        const button = document.querySelector(".user-chip");
-
-        menu.hidden = true;
-
-        button.setAttribute("aria-expanded", "false");
+        if (menu) menu.hidden = !menu.hidden;
     }
-
-});
-
-
-document.querySelectorAll(".device-last-updated").forEach(function(element) {
-
-    const rawDate = element.textContent.trim();
-    const date = new Date(rawDate);
-
-    if (isNaN(date.getTime())) return;
-
-    element.textContent = formatIndiaDateTime(date);
-
-});
-
-// Same display format as server-formatted dates: "24 Nov 2026, 03:03 PM" (India time).
-function formatIndiaDateTime(date) {
-    const parts = {};
-
-    new Intl.DateTimeFormat("en-US", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: "Asia/Kolkata"
-    }).formatToParts(date).forEach(function(part) {
-        parts[part.type] = part.value;
+    document.addEventListener("click", function(event) {
+        const menu = document.getElementById("logoutMenu");
+        const userMenu = document.querySelector(".user-menu");
+        if (menu && userMenu && !userMenu.contains(event.target)) menu.hidden = true;
     });
-
-    return parts.day + " " + parts.month + " " + parts.year + ", "
-        + parts.hour + ":" + parts.minute + " " + (parts.dayPeriod || "").toUpperCase();
-}
-
+    document.querySelectorAll(".device-last-updated").forEach(function(element) {
+        const date = new Date(element.textContent.trim());
+        if (isNaN(date.getTime())) return;
+        const parts = {};
+        new Intl.DateTimeFormat("en-US", {
+            day: "2-digit", month: "short", year: "numeric",
+            hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata"
+        }).formatToParts(date).forEach(function(part) { parts[part.type] = part.value; });
+        element.textContent = parts.day + " " + parts.month + " " + parts.year + ", "
+            + parts.hour + ":" + parts.minute + " " + (parts.dayPeriod || "").toUpperCase();
+    });
+    document.querySelectorAll(".fp-copy").forEach(function(button) {
+        button.addEventListener("click", function() {
+            const value = button.getAttribute("data-copy") || "";
+            if (navigator.clipboard) navigator.clipboard.writeText(value);
+            button.textContent = "Copied";
+        });
+    });
 </script>
-
 </body>
 </html>

@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=16">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=37">
 </head>
 <body>
 <section class="app-shell">
@@ -22,10 +22,11 @@
             <header class="page-head">
                 <div>
                     <h1>Account settings</h1>
-                    <p>Sign-in and notifications for your account.</p>
+                    <p>Sign-in, sessions and notifications for your account.</p>
                 </div>
             </header>
 
+            <div class="hs-stack">
             <article class="settings-card policy-card">
                 <header class="policy-card-head">
                     <h2>Sign-in &amp; security</h2>
@@ -35,21 +36,53 @@
                 <div class="policy-row">
                     <div>
                         <strong>Sign-in method</strong>
-                        <span>SSO via Ascert.en Azure AD. Email and password is also enabled for your account.</span>
+                        <span>SSO via Ascert.en Azure AD. This is the only Back Office login method.</span>
                     </div>
-                    <%-- Settings remains available in code. This link is hidden with the sidebar item. --%>
-                    <c:if test="${canSettings and false}">
-                        <a class="btn-quiet" href="${pageContext.request.contextPath}/settings">Manage</a>
+                    <c:if test="${canSettings}">
+                        <a class="hs-secondary" href="${pageContext.request.contextPath}/settings">Manage</a>
                     </c:if>
                 </div>
+            </article>
 
-                <div class="policy-row">
-                    <div>
-                        <strong>Password</strong>
-                        <span>Use at least 12 characters.</span>
+            <article class="settings-card policy-card">
+                <header class="policy-card-head">
+                    <h2>Where you're signed in</h2>
+                    <p>Sign out anywhere you don't recognise.</p>
+                </header>
+                <c:forEach var="sessionRow" items="${accountSessions}">
+                    <div class="session-row">
+                        <span class="session-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                        </span>
+                        <div class="session-copy">
+                            <strong>
+                                <c:out value="${sessionRow.title}"/>
+                                <c:if test="${sessionRow.current}"><span class="here-pill">This browser</span></c:if>
+                            </strong>
+                            <span class="session-meta"><c:out value="${sessionRow.detail}"/></span>
+                        </div>
+                        <c:choose>
+                            <c:when test="${sessionRow.current}">
+                                <form method="post" action="${pageContext.request.contextPath}/logout">
+                                    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}">
+                                    <button type="submit" class="hs-link">Sign out</button>
+                                </form>
+                            </c:when>
+                            <c:when test="${sessionRow.id != null}">
+                                <form method="post" action="${pageContext.request.contextPath}/account/sessions/${sessionRow.id}/sign-out">
+                                    <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}">
+                                    <button type="submit" class="hs-link">Sign out</button>
+                                </form>
+                            </c:when>
+                        </c:choose>
                     </div>
-                    <button type="button" class="btn-quiet">Change password</button>
-                </div>
+                </c:forEach>
+                <c:if test="${accountHasOtherSessions}">
+                    <form method="post" action="${pageContext.request.contextPath}/account/sessions/sign-out-others">
+                        <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}">
+                        <button type="submit" class="link-danger">Sign out of other sessions</button>
+                    </form>
+                </c:if>
             </article>
 
             <article class="settings-card policy-card">
@@ -71,7 +104,7 @@
                 <div class="policy-row">
                     <div>
                         <strong>Daily failure digest</strong>
-                        <span>Email me each morning with failed downloads, signing and provisioning.</span>
+                        <span>One email each morning with failed downloads, signing and provisioning.</span>
                     </div>
                     <label class="policy-switch">
                         <input type="checkbox" checked aria-label="Daily failure digest">
@@ -89,6 +122,7 @@
                     </label>
                 </div>
             </article>
+            </div>
         </section>
     </main>
 </section>

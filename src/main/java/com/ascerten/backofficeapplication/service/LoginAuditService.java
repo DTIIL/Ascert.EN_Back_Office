@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -41,6 +42,12 @@ public class LoginAuditService {
 
     public static final String FAILURE_SSO_REJECTED = "SSO_REJECTED";
 
+    public static final String FAILURE_NOT_REGISTERED = "NOT_REGISTERED";
+
+    public static final String FAILURE_PENDING = "ACCOUNT_PENDING";
+
+    public static final String FAILURE_UNSUPPORTED_ROLE = "UNSUPPORTED_ROLE";
+
     public static final String SESSION_LOGIN_AUDIT_ID = "loginAuditId";
 
     private static final Duration SESSION_LIFETIME = Duration.ofHours(1);
@@ -57,7 +64,10 @@ public class LoginAuditService {
             FAILURE_AUTHENTICATION,
             FAILURE_INACTIVE,
             FAILURE_SSO_IDENTITY_MISSING,
-            FAILURE_SSO_REJECTED
+            FAILURE_SSO_REJECTED,
+            FAILURE_NOT_REGISTERED,
+            FAILURE_PENDING,
+            FAILURE_UNSUPPORTED_ROLE
     );
 
     private static final Logger log = LoggerFactory.getLogger(LoginAuditService.class);
@@ -180,6 +190,47 @@ public class LoginAuditService {
         loginAuditRepository.saveAndFlush(audit);
 
         log.info("Updated login_audit id {} to LOGGED_OUT", loginAuditId);
+    }
+
+    public List<LoginAudit> activeSessions(Long userId) {
+        if (userId == null) {
+            return List.of();
+        }
+        OffsetDateTime now = OffsetDateTime.now();
+        return loginAuditRepository
+                .findByUsersDetailsIdAndLoginResultAndSessionStatusOrderByLoginAtDesc(
+                        userId,
+                        RESULT_SUCCESS,
+                        STATUS_ACTIVE)
+                .stream()
+                .filter(row -> row.getSessionExpiresAt() == null || row.getSessionExpiresAt().isAfter(now))
+                .toList();
+    }
+
+    @Transactional
+    public void signOutOwnedSession(Long userId, Long loginAuditId) {
+        if (userId == null || loginAuditId == null) {
+            throw new IllegalArgumentException("A signed-in user and session are required.");
+        }
+        LoginAudit audit = loginAuditRepository.findById(loginAuditId)
+                .orElseThrow(() -> new IllegalArgumentException("That session was not found."));
+        if (!userId.equals(audit.getUsersDetailsId())) {
+            throw new IllegalArgumentException("That session was not found.");
+        }
+        markLoggedOut(loginAuditId);
+    }
+
+    @Transactional
+    public void signOutOtherSessions(Long userId, Long currentAuditId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("A signed-in user is required.");
+        }
+        for (LoginAudit audit : activeSessions(userId)) {
+            if (audit.getId() == null || audit.getId().equals(currentAuditId)) {
+                continue;
+            }
+            markLoggedOut(audit.getId());
+        }
     }
 
     private LoginAudit newAudit(String authMethod, HttpServletRequest request) {

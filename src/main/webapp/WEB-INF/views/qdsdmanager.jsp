@@ -1,5 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
 
 <!DOCTYPE html>
@@ -10,76 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=16">
-
-
-    <style>
-        .multi-filter-dropdown {
-            position: relative;
-            min-width: 180px;
-        }
-
-        .multi-filter-button {
-            cursor: pointer;
-            padding: 10px 14px;
-            border: 1px solid #d1d5db;
-            border-radius: 6px;
-            background: white;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            list-style: none;
-        }
-
-        .multi-filter-button::-webkit-details-marker {
-            display: none;
-        }
-
-        .multi-filter-menu {
-            position: absolute;
-            top: calc(100% + 5px);
-            left: 0;
-            width: 230px;
-            max-height: 350px;
-            overflow-y: auto;
-            background: white;
-            border: 1px solid #d1d5db;
-            border-radius: 6px;
-            padding: 12px;
-            z-index: 1000;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
-        }
-
-        .filter-group {
-            display: flex;
-            flex-direction: column;
-            gap: 9px;
-        }
-
-        .filter-group strong {
-            margin-bottom: 4px;
-        }
-
-        .filter-group label {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-        }
-
-        .filter-group input[type="radio"] {
-            cursor: pointer;
-        }
-
-        .filter-divider {
-            border-top: 1px solid #e5e7eb;
-            margin: 12px 0;
-        }
-
-        #qdsd-grid tr.data-row {
-            cursor: pointer;
-        }
-    </style>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=37">
 </head>
 
 <body>
@@ -92,169 +25,104 @@
 
             <section class="qdsd-section">
 
-                <!-- Page Heading -->
-                <header class="page-head">
-                    <div>
+                <header class="qdsd-bar">
+                    <div class="qdsd-heading">
                         <h1>QDSD Manager</h1>
                         <p>Find a QDSD and see where it is in pairing, DSC download and signing.</p>
                     </div>
-                    <div class="bo-actions">
-                        <button class="bo-btn" type="button" id="qdsdExport">Export Excel</button>
-                    </div>
+                    <button class="qdsd-export" type="button" id="qdsdExport">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+                        Export Excel
+                    </button>
                 </header>
 
-                <div class="bo-chips" id="qdsdChips">
-                    <button class="bo-chip${empty selectedPairingStatus and empty selectedDownloadStatus and empty selectedQdsdStatus ? ' is-on' : ''}"
-                            type="button" data-field="" data-value="">All</button>
-                    <button class="bo-chip${selectedQdsdStatus eq 'Ready' ? ' is-on' : ''}"
-                            type="button" data-field="qdsdStatus" data-value="Ready">Ready</button>
-                    <button class="bo-chip${selectedQdsdStatus eq 'Waiting for DSC' ? ' is-on' : ''}"
-                            type="button" data-field="qdsdStatus" data-value="Waiting for DSC">Waiting for DSC</button>
-                    <button class="bo-chip${selectedDownloadStatus eq 'Download Failed' ? ' is-on' : ''}"
-                            type="button" data-field="downloadStatus" data-value="Download Failed">Download failed</button>
-                    <button class="bo-chip${selectedPairingStatus eq 'Not Paired' ? ' is-on' : ''}"
-                            type="button" data-field="pairingStatus" data-value="Not Paired">Not paired</button>
-                    <button class="bo-chip${selectedQdsdStatus eq 'Suspended' ? ' is-on' : ''}"
-                            type="button" data-field="qdsdStatus" data-value="Suspended">Suspended</button>
-                </div>
+                <div class="qdsd-filters">
+                    <div class="qdsd-chips" id="qdsdChips">
+                        <button class="qdsd-chip${empty selectedPairingStatus and empty selectedDownloadStatus and empty selectedQdsdStatus ? ' is-on' : ''}"
+                                type="button" data-field="" data-value="">All <c:out value="${statusCounts['all']}"/></button>
+                        <button class="qdsd-chip${selectedQdsdStatus eq 'Ready' ? ' is-on' : ''}"
+                                type="button" data-field="qdsdStatus" data-value="Ready">Ready <c:out value="${statusCounts['ready']}"/></button>
+                        <button class="qdsd-chip${selectedQdsdStatus eq 'Waiting for DSC' ? ' is-on' : ''}"
+                                type="button" data-field="qdsdStatus" data-value="Waiting for DSC">Waiting for DSC <c:out value="${statusCounts['waiting']}"/></button>
+                        <button class="qdsd-chip${selectedDownloadStatus eq 'Download Failed' ? ' is-on' : ''}"
+                                type="button" data-field="downloadStatus" data-value="Download Failed">Download failed <c:out value="${statusCounts['failed']}"/></button>
+                        <button class="qdsd-chip${selectedPairingStatus eq 'Not Paired' ? ' is-on' : ''}"
+                                type="button" data-field="pairingStatus" data-value="Not Paired">Not paired <c:out value="${statusCounts['notPaired']}"/></button>
+                        <button class="qdsd-chip${selectedQdsdStatus eq 'Suspended' ? ' is-on' : ''}"
+                                type="button" data-field="qdsdStatus" data-value="Suspended">Suspended <c:out value="${statusCounts['suspended']}"/></button>
+                    </div>
 
-                <!-- Search and Filter -->
-                <form class="qdsd-toolbar toolbar"
+                <form class="qdsd-toolbar"
                       action="${pageContext.request.contextPath}/qdsdmanager"
                       method="get">
 
                     <input type="hidden" name="size" value="<c:out value='${pageSize}'/>">
+                    <input type="hidden" name="pairingStatus" value="<c:out value='${selectedPairingStatus}'/>">
+                    <input type="hidden" name="downloadStatus" value="<c:out value='${selectedDownloadStatus}'/>">
+                    <input type="hidden" name="qdsdStatus" value="<c:out value='${selectedQdsdStatus}'/>">
 
-                    <!-- Search -->
-                    <div class="qdsd-search">
-
+                    <label class="qdsd-search">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="10.8" cy="10.8" r="6.8"/>
-                            <path d="m16 16 5 5"/>
+                            <circle cx="11" cy="11" r="7"/>
+                            <path d="m20 20-3.5-3.5"/>
                         </svg>
-
                         <input type="search"
                                name="search"
                                value="<c:out value='${searchTerm}'/>"
-                               placeholder="Search by ID, user, or organization"
+                               placeholder="Search serial number or Subscriber"
                                aria-label="Search QDSD records">
-                    </div>
+                        <button class="qdsd-search-clear" type="button" id="clearQdsdSearch"
+                                aria-label="Clear search" ${empty searchTerm ? 'hidden' : ''}>×</button>
+                    </label>
 
-                    <!-- Status Filter -->
-                    <div class="qdsd-filter">
+                    <label class="qdsd-select">
+                        <select name="organization" aria-label="Organisation">
+                            <option value="">Organisation</option>
+                            <c:forEach var="option" items="${organizationOptions}">
+                                <option value="<c:out value='${option}'/>" ${selectedOrganization eq option ? 'selected' : ''}>
+                                    <c:out value="${option}"/>
+                                </option>
+                            </c:forEach>
+                        </select>
+                    </label>
 
-                        <details class="multi-filter-dropdown">
+                    <details class="qdsd-select qdsd-date">
+                        <summary>
+                            <c:choose>
+                                <c:when test="${not empty fromDate or not empty toDate}">
+                                    Last used:
+                                    <c:out value="${fromDate}"/>
+                                    <c:if test="${not empty toDate}"> – <c:out value="${toDate}"/></c:if>
+                                </c:when>
+                                <c:otherwise>Last used</c:otherwise>
+                            </c:choose>
+                        </summary>
+                        <div class="qdsd-date-panel">
+                            <label>From
+                                <input type="date" name="fromDate" value="<c:out value='${fromDate}'/>">
+                            </label>
+                            <label>To
+                                <input type="date" name="toDate" value="<c:out value='${toDate}'/>">
+                            </label>
+                            <button type="button" id="clearQdsdDates">Clear dates</button>
+                        </div>
+                    </details>
 
-                            <summary class="multi-filter-button">
-                                Filter by status
-                                <span>&#9662;</span>
-                            </summary>
+                    <c:set var="filtersOn" value="${not empty searchTerm or not empty selectedOrganization or not empty selectedPairingStatus or not empty selectedDownloadStatus or not empty selectedQdsdStatus or not empty fromDate or not empty toDate}"/>
+                    <c:if test="${filtersOn}">
+                        <a class="qdsd-clear" href="${pageContext.request.contextPath}/qdsdmanager">Clear filters</a>
+                    </c:if>
 
-                            <div class="multi-filter-menu">
-
-                                <!-- Pairing Status -->
-                                <div class="filter-group">
-
-                                    <strong>Pairing status</strong>
-
-                                    <label>
-                                        <input type="radio"
-                                               name="pairingStatus"
-                                               value=""
-                                               ${empty selectedPairingStatus ? 'checked' : ''}>
-                                        All
-                                    </label>
-
-                                    <c:forEach var="option" items="${pairingStatusOptions}">
-                                        <label>
-                                            <input type="radio"
-                                                   name="pairingStatus"
-                                                   value="<c:out value='${option}'/>"
-                                                   ${selectedPairingStatus eq option ? 'checked' : ''}>
-                                            <c:out value="${option}"/>
-                                        </label>
-                                    </c:forEach>
-
-                                </div>
-
-                                <div class="filter-divider"></div>
-
-                                <!-- Download Status -->
-                                <div class="filter-group">
-
-                                    <strong>Download status</strong>
-
-                                    <label>
-                                        <input type="radio"
-                                               name="downloadStatus"
-                                               value=""
-                                               ${empty selectedDownloadStatus ? 'checked' : ''}>
-                                        All
-                                    </label>
-
-                                    <c:forEach var="option" items="${downloadStatusOptions}">
-                                        <label>
-                                            <input type="radio"
-                                                   name="downloadStatus"
-                                                   value="<c:out value='${option}'/>"
-                                                   ${selectedDownloadStatus eq option ? 'checked' : ''}>
-                                            <c:out value="${option}"/>
-                                        </label>
-                                    </c:forEach>
-
-                                </div>
-
-                                <div class="filter-divider"></div>
-
-                                <!-- QDSD Status -->
-                                <div class="filter-group">
-
-                                    <strong>QDSD status</strong>
-
-                                    <label>
-                                        <input type="radio"
-                                               name="qdsdStatus"
-                                               value=""
-                                               ${empty selectedQdsdStatus ? 'checked' : ''}>
-                                        All
-                                    </label>
-
-                                    <c:forEach var="option" items="${qdsdStatusOptions}">
-                                        <label>
-                                            <input type="radio"
-                                                   name="qdsdStatus"
-                                                   value="<c:out value='${option}'/>"
-                                                   ${selectedQdsdStatus eq option ? 'checked' : ''}>
-                                            <c:out value="${option}"/>
-                                        </label>
-                                    </c:forEach>
-
-                                </div>
-
-                            </div>
-                        </details>
-
-                    </div>
-
-                    <!-- Date Range Filter -->
-                    <div class="qdsd-date-filter">
-                        <label class="qdsd-date-field">
-                            <span>From Date</span>
-                            <input type="date" name="fromDate" class="qdsd-date-input" value="<c:out value='${fromDate}'/>" aria-label="Filter from date">
-                        </label>
-                        <label class="qdsd-date-field">
-                            <span>To Date</span>
-                            <input type="date" name="toDate" class="qdsd-date-input" value="<c:out value='${toDate}'/>" aria-label="Filter to date">
-                        </label>
-                        <button type="button" class="qdsd-date-clear" id="clearQdsdDates">Clear Dates</button>
-                    </div>
-
-                    <a href="${pageContext.request.contextPath}/qdsdmanager"
-                       class="qdsd-reset-button">
-                        Reset
-                    </a>
-
+                    <label class="qdsd-select">
+                        <select name="sort" aria-label="Sort">
+                            <option value="lastUsed" ${selectedSort eq 'lastUsed' ? 'selected' : ''}>Sort: Last used</option>
+                            <option value="subscriber" ${selectedSort eq 'subscriber' ? 'selected' : ''}>Sort: Subscriber</option>
+                            <option value="qdsd" ${selectedSort eq 'qdsd' ? 'selected' : ''}>Sort: Serial Number</option>
+                        </select>
+                    </label>
                 </form>
+                </div>
+
 
                 <!-- Validation Messages -->
                 <c:if test="${not empty dateError}">
@@ -271,149 +139,143 @@
 
                 <!-- QDSD Table -->
                 <div class="qdsd-table-card" id="qdsd-grid">
-
-                    <div class="qdsd-table-heading">
-                        <div>
-                            <h2>Qualified Digital Signing Devices</h2>
-                            <p>
-                                <c:out value="${totalRecords}"/> devices found
-                            </p>
-                        </div>
-                    </div>
-
                     <div class="qdsd-table-scroll">
-
                         <table class="qdsd-table">
-
                             <thead>
                                 <tr>
-                                    <th>Serial Number</th>
-                                    <th>Assigned User</th>
-                                    <th>Organization</th>
-                                    <th>Pairing</th>
-                                    <th>Download</th>
-                                    <th>QDSD Status</th>
-                                    <th>Last Used</th>
-                                    <th data-export-ignore>Action</th>
+                                    <th class="col-qdsd">Serial Number</th>
+                                    <th>Subscriber</th>
+                                    <th class="col-status">Status</th>
+                                    <th class="col-used">Last used</th>
+                                    <th class="col-menu" data-export-ignore></th>
+                                    <th class="col-open" data-export-ignore></th>
                                 </tr>
                             </thead>
-
                             <tbody>
-
                                 <c:choose>
-
                                     <c:when test="${not empty qdsdList}">
-
                                         <c:forEach var="qdsd" items="${qdsdList}">
-
+                                            <c:set var="rawId" value="${empty qdsd.qdsdId ? '' : qdsd.qdsdId}"/>
+                                            <c:set var="chip" value="${qdsd.qdsdStatus}"/>
+                                            <c:set var="tone" value="neutral"/>
+                                            <c:set var="detail" value="${qdsd.pairingStatus}"/>
+                                            <c:choose>
+                                                <c:when test="${qdsd.qdsdStatus eq 'Suspended'}">
+                                                    <c:set var="chip" value="Suspended"/>
+                                                    <c:set var="tone" value="warning"/>
+                                                    <c:set var="detail" value="Suspended"/>
+                                                </c:when>
+                                                <c:when test="${qdsd.pairingStatus eq 'Not Paired' or qdsd.qdsdStatus eq 'UNASSIGNED' or qdsd.qdsdStatus eq 'MANUFACTURING'}">
+                                                    <c:set var="chip" value="Not paired"/>
+                                                    <c:set var="tone" value="neutral"/>
+                                                    <c:set var="detail" value="Waiting for a Subscriber"/>
+                                                </c:when>
+                                                <c:when test="${qdsd.downloadStatus eq 'Download Failed' or qdsd.qdsdStatus eq 'Error'}">
+                                                    <c:set var="chip" value="Download failed"/>
+                                                    <c:set var="tone" value="danger"/>
+                                                    <c:set var="detail" value="${empty qdsd.pairingStatus ? 'Download failed' : qdsd.pairingStatus} · download failed"/>
+                                                </c:when>
+                                                <c:when test="${qdsd.qdsdStatus eq 'Waiting for DSC' or qdsd.downloadStatus eq 'Pending'}">
+                                                    <c:set var="chip" value="Waiting for DSC"/>
+                                                    <c:set var="tone" value="info"/>
+                                                    <c:set var="detail" value="${empty qdsd.pairingStatus ? 'Download not started' : qdsd.pairingStatus} · download not started"/>
+                                                </c:when>
+                                                <c:when test="${qdsd.qdsdStatus eq 'Ready' or qdsd.downloadStatus eq 'Downloaded'}">
+                                                    <c:set var="chip" value="Ready"/>
+                                                    <c:set var="tone" value="success"/>
+                                                    <c:set var="detail" value="${empty qdsd.pairingStatus ? 'DSC downloaded' : qdsd.pairingStatus} · DSC downloaded"/>
+                                                </c:when>
+                                            </c:choose>
+                                            <c:set var="detailHref" value="${pageContext.request.contextPath}/qdsdmanager/details/${qdsd.id}"/>
                                             <tr class="data-row">
-
-                                                <td class="qdsd-id">
-                                                    <c:out value="${qdsd.qdsdId}"/>
-                                                </td>
-
                                                 <td>
-                                                    <c:out value="${qdsd.assignedUser}"
-                                                           default="—"/>
-                                                </td>
-
-                                                <td>
-                                                    <c:out value="${qdsd.organization}"
-                                                           default="—"/>
-                                                </td>
-
-                                                <td>
-                                                    <span class="status-pill"
-                                                          data-status="<c:out value='${qdsd.pairingStatus}'/>">
-                                                        <c:out value="${qdsd.pairingStatus}"
-                                                               default="—"/>
-                                                    </span>
-                                                </td>
-
-                                                <td>
-                                                    <span class="status-pill"
-                                                          data-status="<c:out value='${qdsd.downloadStatus}'/>">
-                                                        <c:out value="${qdsd.downloadStatus}"
-                                                               default="—"/>
-                                                    </span>
-                                                </td>
-
-                                                <td>
-                                                    <span class="status-pill"
-                                                          data-status="<c:out value='${qdsd.qdsdStatus}'/>">
-                                                        <c:out value="${qdsd.qdsdStatus}"
-                                                               default="—"/>
-                                                    </span>
-                                                </td>
-
-                                                <td>
-                                                    <c:out value="${qdsd.lastUsed}"
-                                                           default="—"/>
-                                                </td>
-
-                                                <td>
-                                                    <a class="qdsd-view-link"
-                                                       href="${pageContext.request.contextPath}/qdsdmanager/details/${qdsd.id}">
-                                                        View
+                                                    <a class="qdsd-view-link qdsd-id" href="${detailHref}">
+                                                        <strong><c:out value="${empty rawId ? '—' : rawId}"/></strong>
                                                     </a>
                                                 </td>
-
+                                                <td>
+                                                    <div class="qdsd-person">
+                                                        <strong><c:out value="${empty qdsd.assignedUser ? 'Unassigned' : qdsd.assignedUser}"/></strong>
+                                                        <span><c:out value="${empty qdsd.organization ? 'No organisation' : qdsd.organization}"/></span>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <div class="qdsd-status">
+                                                        <span class="qdsd-pill is-${tone}"><i></i><c:out value="${chip}"/></span>
+                                                        <span><c:out value="${detail}"/></span>
+                                                    </div>
+                                                </td>
+                                                <td class="qdsd-used"><c:out value="${empty qdsd.lastUsed ? '—' : qdsd.lastUsed}"/></td>
+                                                <td class="col-menu" data-export-ignore>
+                                                    <c:if test="${empty userRole or not fn:containsIgnoreCase(userRole, 'viewer')}">
+                                                        <div class="qdsd-menu">
+                                                            <button type="button" class="qdsd-more" aria-label="More actions" aria-expanded="false">
+                                                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg>
+                                                            </button>
+                                                            <div class="qdsd-menu-panel" hidden role="menu">
+                                                                <a role="menuitem" href="${detailHref}">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                                                                    View details
+                                                                </a>
+                                                            </div>
+                                                        </div>
+                                                    </c:if>
+                                                </td>
+                                                <td class="col-open" data-export-ignore>
+                                                    <a class="qdsd-open" href="${detailHref}" aria-label="Open QDSD">
+                                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                                                    </a>
+                                                </td>
                                             </tr>
-
                                         </c:forEach>
-
                                     </c:when>
-
                                     <c:otherwise>
-
                                         <tr>
-                                            <td colspan="8" class="qdsd-empty">
-                                                <c:choose>
-                                                    <c:when test="${not empty searchTerm or not empty selectedPairingStatus or not empty selectedDownloadStatus or not empty selectedQdsdStatus or not empty fromDate or not empty toDate}">
-                                                        No QDSD records match the current search or filters.
-                                                    </c:when>
-                                                    <c:otherwise>No QDSD records found.</c:otherwise>
-                                                </c:choose>
+                                            <td colspan="6">
+                                                <div class="qdsd-empty">
+                                                    <span class="qdsd-empty-icon" aria-hidden="true">
+                                                        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                                                    </span>
+                                                    <strong>
+                                                        <c:choose>
+                                                            <c:when test="${not empty searchTerm}">No QDSDs match “<c:out value="${searchTerm}"/>”</c:when>
+                                                            <c:when test="${filtersOn}">No QDSDs match these filters</c:when>
+                                                            <c:otherwise>No QDSD records found.</c:otherwise>
+                                                        </c:choose>
+                                                    </strong>
+                                                    <c:if test="${filtersOn}">
+                                                        <p>Check the serial number, or clear filters to see all <c:out value="${statusCounts['all']}"/> QDSDs.</p>
+                                                    </c:if>
+                                                </div>
                                             </td>
                                         </tr>
-
                                     </c:otherwise>
-
                                 </c:choose>
-
                             </tbody>
-
                         </table>
-
                     </div>
 
+                    <c:if test="${totalRecords > 0}">
                     <c:set var="pagerPages" value="${totalPages > 0 ? totalPages : 1}"/>
                     <c:set var="rangeStart" value="${(currentPage - 1) * pageSize + 1}"/>
                     <c:set var="rangeEnd" value="${currentPage * pageSize > totalRecords ? totalRecords : currentPage * pageSize}"/>
-                        <div class="grid-pager users-pagination">
-
-                            <div class="pagination-left">
-                                <label class="pager-size" for="pageSize">Rows
-                                    <select id="pageSize" class="grid-page-size">
-                                        <c:forEach var="sizeOption" items="${pageSizeOptions}">
-                                            <option value="${sizeOption}" ${sizeOption == pageSize ? 'selected' : ''}>${sizeOption}</option>
-                                        </c:forEach>
-                                    </select>
-                                </label>
-                            <span class="grid-pager-info" id="recordInfo">
-                                <c:choose>
-                                    <c:when test="${totalRecords > 0}">
-                                        Showing <c:out value="${rangeStart}"/>–<c:out value="${rangeEnd}"/> of <c:out value="${totalRecords}"/> records
-                                    </c:when>
-                                    <c:otherwise>Showing 0 of 0 records</c:otherwise>
-                                </c:choose>
-                            </span>
-                            </div>
-
-                            <nav class="page-nav" id="pageNav" aria-label="Pagination"
-                                 data-current="${totalRecords > 0 ? currentPage : 1}"
-                                 data-total="${pagerPages}"></nav>
-                        </div>
+                    <div class="grid-pager users-pagination">
+                        <span class="grid-pager-info" id="recordInfo">
+                            Showing <c:out value="${rangeStart}"/>–<c:out value="${rangeEnd}"/> of <c:out value="${totalRecords}"/> QDSDs
+                        </span>
+                        <label class="pager-size" for="pageSize">Rows
+                            <select id="pageSize" class="grid-page-size">
+                                <c:forEach var="sizeOption" items="${pageSizeOptions}">
+                                    <option value="${sizeOption}" ${sizeOption == pageSize ? 'selected' : ''}>${sizeOption}</option>
+                                </c:forEach>
+                            </select>
+                        </label>
+                        <nav class="page-nav" id="pageNav" aria-label="Pagination"
+                             data-current="${currentPage}"
+                             data-total="${pagerPages}"></nav>
+                    </div>
+                    </c:if>
+                </div>
                 </div>
 
             </section>
@@ -473,44 +335,65 @@
 
     const qdsdFilterForm = document.querySelector(".qdsd-toolbar");
 
-    document.getElementById("clearQdsdDates").addEventListener("click", function() {
-        qdsdFilterForm.querySelector('[name="fromDate"]').value = "";
-        qdsdFilterForm.querySelector('[name="toDate"]').value = "";
-        qdsdFilterForm.submit();
-    });
+    const clearDates = document.getElementById("clearQdsdDates");
+    if (clearDates) {
+        clearDates.addEventListener("click", function() {
+            qdsdFilterForm.querySelector('[name="fromDate"]').value = "";
+            qdsdFilterForm.querySelector('[name="toDate"]').value = "";
+            qdsdFilterForm.submit();
+        });
+    }
 
-    qdsdFilterForm.querySelectorAll('input[type="radio"], input[type="date"]').forEach(function(input) {
+    qdsdFilterForm.querySelectorAll('select, input[type="date"]').forEach(function(input) {
         input.addEventListener("change", function() {
             qdsdFilterForm.submit();
         });
     });
 
-    function selectQdsdRadio(name, value) {
-        const radios = qdsdFilterForm.querySelectorAll('input[name="' + name + '"]');
-        let matched = false;
-        radios.forEach(function(radio) {
-            const on = radio.value === value;
-            radio.checked = on;
-            if (on) {
-                matched = true;
-            }
-        });
-        if (!matched) {
-            const all = qdsdFilterForm.querySelector('input[name="' + name + '"][value=""]');
-            if (all) {
-                all.checked = true;
-            }
+    function setHidden(name, value) {
+        const field = qdsdFilterForm.querySelector('input[name="' + name + '"]');
+        if (field) {
+            field.value = value;
         }
     }
 
-    document.querySelectorAll("#qdsdChips .bo-chip").forEach(function(chip) {
+    document.querySelectorAll("#qdsdChips .qdsd-chip").forEach(function(chip) {
         chip.addEventListener("click", function() {
             const field = chip.getAttribute("data-field");
             const value = chip.getAttribute("data-value") || "";
             ["pairingStatus", "downloadStatus", "qdsdStatus"].forEach(function(name) {
-                selectQdsdRadio(name, name === field ? value : "");
+                setHidden(name, name === field ? value : "");
             });
             qdsdFilterForm.submit();
+        });
+    });
+
+    const clearSearch = document.getElementById("clearQdsdSearch");
+    if (clearSearch) {
+        clearSearch.addEventListener("click", function() {
+            qdsdFilterForm.querySelector('[name="search"]').value = "";
+            qdsdFilterForm.submit();
+        });
+    }
+
+    document.querySelectorAll(".qdsd-more").forEach(function(button) {
+        button.addEventListener("click", function(event) {
+            event.stopPropagation();
+            const panel = button.parentElement.querySelector(".qdsd-menu-panel");
+            const open = panel.hidden;
+            document.querySelectorAll(".qdsd-menu-panel").forEach(function(item) {
+                item.hidden = true;
+            });
+            document.querySelectorAll(".qdsd-more").forEach(function(item) {
+                item.setAttribute("aria-expanded", "false");
+            });
+            panel.hidden = !open;
+            button.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+    });
+    document.addEventListener("click", function() {
+        document.querySelectorAll(".qdsd-menu-panel").forEach(function(item) {
+            item.hidden = true;
         });
     });
 

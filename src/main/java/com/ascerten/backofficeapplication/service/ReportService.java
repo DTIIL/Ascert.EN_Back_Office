@@ -1,6 +1,7 @@
 
 package com.ascerten.backofficeapplication.service;
 
+import com.ascerten.backofficeapplication.dto.MaskedReportRow;
 import com.ascerten.backofficeapplication.dto.QdsdReportProjection;
 import com.ascerten.backofficeapplication.dto.ReportRowProjection;
 import com.ascerten.backofficeapplication.repository.QdsdDetailsRepository;
@@ -27,26 +28,34 @@ public class ReportService {
     }
 
     public List<ReportRowProjection> getQdsdUsageReport() {
-        return qdsdDetailsRepository.findQdsdUsageReport();
+        return maskRows(qdsdDetailsRepository.findQdsdUsageReport());
     }
 
     public List<ReportRowProjection> getDeviceReport() {
-        return qdsdDetailsRepository.findDeviceReport();
+        return maskRows(qdsdDetailsRepository.findDeviceReport());
     }
 
     public List<ReportRowProjection> getFailureReport() {
-        return qdsdDetailsRepository.findFailureReport();
+        return maskRows(qdsdDetailsRepository.findFailureReport());
     }
 
     public List<ReportRowProjection> getDscDownloadReport() {
-        return qdsdDetailsRepository.findDscDownloadReport();
+        return maskRows(qdsdDetailsRepository.findDscDownloadReport());
     }
 
     public List<ReportRowProjection> getSigningReport() {
-        return qdsdDetailsRepository.findSigningReport();
+        return maskRows(qdsdDetailsRepository.findSigningReport());
     }
 
     public List<ReportRowProjection> getUserReport() {
+        // Back Office user names stay visible. Emails are masked on the report page.
         return userRepository.findUserReport();
+    }
+
+    private static List<ReportRowProjection> maskRows(List<ReportRowProjection> rows) {
+        return rows.stream()
+                .map(MaskedReportRow::from)
+                .map(ReportRowProjection.class::cast)
+                .toList();
     }
 }

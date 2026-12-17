@@ -58,8 +58,8 @@ public class ReportController {
         addReportDetails(
                 model,
                 session,
-                "Provisioning Report",
-                "Filter the records below, or return to the report catalogue.",
+                "Provisioning report",
+                "Where every device is in factory provisioning.",
                 "provisioning",
                 reportService.getQdsdReport()
         );
@@ -74,8 +74,8 @@ public class ReportController {
         addReportDetails(
                 model,
                 session,
-                "QDSD Usage Report",
-                "View QDSD usage and activity information.",
+                "QDSD usage report",
+                "Operations, successes and failures per QDSD.",
                 "usage",
                 reportService.getQdsdUsageReport()
         );
@@ -90,8 +90,8 @@ public class ReportController {
         addReportDetails(
                 model,
                 session,
-                "Device Report",
-                "View registered device information.",
+                "Device inventory report",
+                "Devices, serials and who they're assigned to.",
                 "device",
                 reportService.getDeviceReport()
         );
@@ -106,8 +106,8 @@ public class ReportController {
         addReportDetails(
                 model,
                 session,
-                "Failure Report",
-                "View recorded failure events.",
+                "Failure report",
+                "Failed provisioning, DSC downloads and signing in one place.",
                 "failure",
                 reportService.getFailureReport()
         );
@@ -122,8 +122,8 @@ public class ReportController {
         addReportDetails(
                 model,
                 session,
-                "DSC Download Report",
-                "View downloaded certificate information.",
+                "DSC download report",
+                "Every DSC download attempt with its result and error.",
                 "download",
                 reportService.getDscDownloadReport()
         );
@@ -138,8 +138,8 @@ public class ReportController {
         addReportDetails(
                 model,
                 session,
-                "Signing Report",
-                "View document signing information.",
+                "Signing report",
+                "Signing requests with result and error details.",
                 "signing",
                 reportService.getSigningReport()
         );
@@ -162,7 +162,7 @@ public class ReportController {
                 model,
                 session,
                 "User report",
-                "Back Office people, roles, and account status.",
+                "Back Office users, roles and last login.",
                 "users",
                 reportService.getUserReport()
         );
@@ -177,8 +177,8 @@ public class ReportController {
                 model,
                 session,
                 "Audit report",
-                "QDSD actions recorded on the platform.",
-                "usage",
+                "Who did what, when — admin, system and Subscriber events.",
+                "audit",
                 reportService.getQdsdUsageReport()
         );
 
@@ -191,9 +191,9 @@ public class ReportController {
         addReportDetails(
                 model,
                 session,
-                "File downloads",
-                "Certificates downloaded on the platform.",
-                "download",
+                "File download report",
+                "Guides, certificates, firmware packages and report exports downloaded from the platform.",
+                "files",
                 reportService.getDscDownloadReport()
         );
 

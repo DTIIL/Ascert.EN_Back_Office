@@ -5,7 +5,9 @@ import com.ascerten.backofficeapplication.enums.SubscriberStatus;
 import com.ascerten.backofficeapplication.repository.LoginAuditRepository;
 import com.ascerten.backofficeapplication.repository.UserRepository;
 import com.ascerten.backofficeapplication.service.LoginAuditService;
+import com.ascerten.backofficeapplication.service.LoginAuditService;
 import com.ascerten.backofficeapplication.service.UserManagementService;
+import com.ascerten.backofficeapplication.util.PiiMasking;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -13,13 +15,17 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -40,14 +46,17 @@ public class AccountPagesController {
     private final UserRepository userRepository;
     private final LoginAuditRepository loginAuditRepository;
     private final UserManagementService userManagementService;
+    private final LoginAuditService loginAuditService;
 
     public AccountPagesController(
             UserRepository userRepository,
             LoginAuditRepository loginAuditRepository,
-            UserManagementService userManagementService) {
+            UserManagementService userManagementService,
+            LoginAuditService loginAuditService) {
         this.userRepository = userRepository;
         this.loginAuditRepository = loginAuditRepository;
         this.userManagementService = userManagementService;
+        this.loginAuditService = loginAuditService;
     }
 
     @GetMapping("/profile")
@@ -111,8 +120,41 @@ public class AccountPagesController {
         }
 
         addSessionUser(model, session);
-        model.addAttribute("accountEmail", user.getEmailId());
+        model.addAttribute("accountEmail", PiiMasking.email(user.getEmailId()));
+        Long currentAuditId = readId(session.getAttribute(LoginAuditService.SESSION_LOGIN_AUDIT_ID));
+        List<AccountSessionRow> sessions = accountSessions(user.getId(), currentAuditId);
+        model.addAttribute("accountSessions", sessions);
+        model.addAttribute("accountHasOtherSessions", sessions.stream().anyMatch(row -> !row.current()));
         return "account";
+    }
+
+    @PostMapping("/account/sessions/{id}/sign-out")
+    public String signOutSession(HttpSession session, @PathVariable Long id) {
+        User user = currentUser(session);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        Long currentAuditId = readId(session.getAttribute(LoginAuditService.SESSION_LOGIN_AUDIT_ID));
+        if (id != null && id.equals(currentAuditId)) {
+            return "redirect:/account";
+        }
+        try {
+            loginAuditService.signOutOwnedSession(user.getId(), id);
+        } catch (RuntimeException ignored) {
+            return "redirect:/account";
+        }
+        return "redirect:/account";
+    }
+
+    @PostMapping("/account/sessions/sign-out-others")
+    public String signOutOtherSessions(HttpSession session) {
+        User user = currentUser(session);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        Long currentAuditId = readId(session.getAttribute(LoginAuditService.SESSION_LOGIN_AUDIT_ID));
+        loginAuditService.signOutOtherSessions(user.getId(), currentAuditId);
+        return "redirect:/account";
     }
 
     private void addSessionUser(Model model, HttpSession session) {
@@ -123,8 +165,9 @@ public class AccountPagesController {
     private void fillProfile(Model model, HttpSession session, User user) {
         model.addAttribute("profileName", user.getName());
         model.addAttribute("profileInitials", initials(user.getName()));
-        model.addAttribute("profileEmail", user.getEmailId());
-        model.addAttribute("profileMobile", mobileText(user.getMobileNumber()));
+        // Display values are masked; edit form still uses full mobile digits.
+        model.addAttribute("profileEmail", PiiMasking.email(user.getEmailId()));
+        model.addAttribute("profileMobile", PiiMasking.mobile(mobileText(user.getMobileNumber())));
         model.addAttribute("profileMobileDigits", mobileDigits(user.getMobileNumber()));
         model.addAttribute("profileRole", session.getAttribute("loggedInRoleName"));
         model.addAttribute("profileOrganisation", ORGANISATION);
@@ -220,6 +263,79 @@ public class AccountPagesController {
             return "pending";
         }
         return "unknown";
+    }
+
+    private List<AccountSessionRow> accountSessions(Long userId, Long currentAuditId) {
+        List<AccountSessionRow> rows = new ArrayList<>();
+        boolean sawCurrent = false;
+        OffsetDateTime now = OffsetDateTime.now();
+        for (var audit : loginAuditService.activeSessions(userId)) {
+            boolean current = audit.getId() != null && audit.getId().equals(currentAuditId);
+            if (current) {
+                sawCurrent = true;
+            }
+            rows.add(new AccountSessionRow(
+                    audit.getId(),
+                    sessionTitle(audit.getBrowserName(), audit.getOsName(), current),
+                    sessionDetail(audit.getClientIp(), current, audit.getLoginAt(), now),
+                    current));
+        }
+        if (!sawCurrent) {
+            rows.add(0, new AccountSessionRow(null, "This browser", "This device", true));
+        }
+        rows.sort((left, right) -> Boolean.compare(right.current(), left.current()));
+        return rows;
+    }
+
+    private static String sessionTitle(String browser, String os, boolean current) {
+        String browserName = blank(browser);
+        String osName = blank(os);
+        if (browserName != null && osName != null) {
+            return browserName + " on " + osName;
+        }
+        if (browserName != null) {
+            return browserName;
+        }
+        return current ? "This browser" : "Signed-in browser";
+    }
+
+    private static String sessionDetail(String ip, boolean current, OffsetDateTime loginAt, OffsetDateTime now) {
+        String place = blank(ip);
+        String when = current ? "This device" : "active " + ago(loginAt, now);
+        if (place == null) {
+            return when;
+        }
+        return place + " · " + when;
+    }
+
+    private static String ago(OffsetDateTime loginAt, OffsetDateTime now) {
+        if (loginAt == null) {
+            return "recently";
+        }
+        Duration duration = Duration.between(loginAt, now);
+        long minutes = Math.max(0, duration.toMinutes());
+        if (minutes < 1) {
+            return "just now";
+        }
+        if (minutes < 60) {
+            return minutes == 1 ? "1 minute ago" : minutes + " minutes ago";
+        }
+        long hours = duration.toHours();
+        if (hours < 24) {
+            return hours == 1 ? "1 hour ago" : hours + " hours ago";
+        }
+        long days = duration.toDays();
+        return days == 1 ? "1 day ago" : days + " days ago";
+    }
+
+    private static String blank(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    public record AccountSessionRow(Long id, String title, String detail, boolean current) {
     }
 
     private static Long readId(Object value) {

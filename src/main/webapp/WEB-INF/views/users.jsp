@@ -1,5 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
 
 <c:set var="ctx" value="${pageContext.request.contextPath}" />
@@ -22,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${ctx}/assets/css/globals.css?v=16">
+    <link rel="stylesheet" href="${ctx}/assets/css/globals.css?v=37">
 </head>
 
 <body>
@@ -34,16 +35,7 @@
     <main class="app-content">
 
         <c:if test="${not empty success}">
-            <div class="users-message success">
-                <c:out value="${success}"/>
-            </div>
-        </c:if>
-
-        <c:if test="${not empty generatedPassword}">
-            <div class="users-message success">
-                <strong>Generated Password:</strong>
-                <c:out value="${generatedPassword}"/>
-            </div>
+            <div class="users-snack" role="status"><c:out value="${success}"/></div>
         </c:if>
 
         <c:if test="${not empty error}">
@@ -52,20 +44,20 @@
             </div>
         </c:if>
 
-        <section>
-            <header class="page-head">
+        <section class="users-page">
+            <header class="users-bar">
                 <div>
                     <h1>Users</h1>
-                    <p class="page-subtitle">Add and edit people from the side panel.</p>
+                    <p>Manage who can use the Back Office and what they can do.</p>
                 </div>
-                <a class="bo-btn bo-btn-primary" href="${ctx}/user?showForm=true">Add user</a>
+                <a class="users-add" href="${ctx}/user?showForm=true">+ Add user</a>
             </header>
 
-            <div class="bo-chips" data-chip-filter="#user-grid">
+            <div class="users-chips" data-chip-filter="#user-grid">
                 <button class="bo-chip is-on" type="button" data-value="">All ${countAll}</button>
                 <button class="bo-chip" type="button" data-value="Active">Active ${countActive}</button>
-                <button class="bo-chip" type="button" data-value="Inactive">Inactive ${countInactive}</button>
-                <button class="bo-chip" type="button" data-value="Pending">Pending ${countPending}</button>
+                <button class="bo-chip" type="button" data-value="Invited">Invited ${countPending}</button>
+                <button class="bo-chip" type="button" data-value="Suspended">Suspended ${countInactive}</button>
             </div>
 
             <div class="data-grid" id="user-grid">
@@ -73,17 +65,25 @@
                     <input class="custom-input"
                            type="search"
                            id="userSearch"
-                           placeholder="Search name, username, email, or role"
+                           placeholder="Search name, email or mobile"
                            aria-label="Search users">
+                    <select id="roleFilter" aria-label="Role">
+                        <option value="">Role</option>
+                    </select>
+                    <select id="userSort" aria-label="Sort">
+                        <option value="name">Sort: Name</option>
+                        <option value="role">Sort: Role</option>
+                    </select>
                 </div>
 
                 <table class="data-table" id="usersTable">
                     <thead>
                         <tr>
                             <th data-nosort>User</th>
-                            <th data-nosort>Role</th>
                             <th data-nosort>Mobile</th>
+                            <th data-nosort>Role</th>
                             <th data-nosort>Status</th>
+                            <th data-nosort>Last login</th>
                             <th data-nosort></th>
                         </tr>
                     </thead>
@@ -98,35 +98,33 @@
                                     <c:set var="statusTone" value="success"/>
                                 </c:when>
                                 <c:when test="${user.status == 2}">
-                                    <c:set var="statusLabel" value="Inactive"/>
-                                    <c:set var="statusTone" value="neutral"/>
+                                    <c:set var="statusLabel" value="Suspended"/>
+                                    <c:set var="statusTone" value="warning"/>
                                 </c:when>
                                 <c:when test="${user.status == 3}">
-                                    <c:set var="statusLabel" value="Pending"/>
-                                    <c:set var="statusTone" value="warning"/>
+                                    <c:set var="statusLabel" value="Invited"/>
+                                    <c:set var="statusTone" value="info"/>
                                 </c:when>
                             </c:choose>
                             <tr class="data-row"
                                 data-href="${ctx}/user?editId=${user.id}"
                                 data-filter="${statusLabel}"
+                                data-role="<c:out value='${assignedRole.userRole}'/>"
                                 data-user-id="${user.id}"
-                                data-username="<c:out value='${user.username}'/>">
+                                data-search="<c:out value='${user.emailId} ${user.mobileNumber}'/>">
                                 <td>
                                     <div class="cell-title"><c:out value="${user.name}" default="—"/></div>
-                                    <div class="cell-sub">
-                                        <c:out value="${user.username}" default="—"/>
-                                        ·
-                                        <c:out value="${user.emailId}" default="—"/>
-                                    </div>
+                                    <div class="cell-sub"><c:out value="${empty user.emailId ? '—' : pii.email(user.emailId)}"/></div>
                                 </td>
-                                <td>
+                                <td><c:out value="${empty user.mobileNumber ? '—' : pii.mobile(user.mobileNumber)}"/></td>
+                                <td data-role-cell>
                                     <c:out value="${assignedRole.userRole}" default="—"/>
                                     <c:if test="${not empty assignedRole && assignedRole.active != 1}"> (inactive)</c:if>
                                 </td>
-                                <td><c:out value="${user.mobileNumber}" default="—"/></td>
                                 <td>
-                                    <span class="status-pill tone-${statusTone}"><c:out value="${statusLabel}"/></span>
+                                    <span class="qdsd-pill is-${statusTone}"><i></i><c:out value="${statusLabel}"/></span>
                                 </td>
+                                <td><c:out value="${user.status == 3 ? 'Never' : '—'}"/></td>
                                 <td data-search-ignore>
                                     <div class="row-menu" data-row-menu>
                                         <button class="row-menu-toggle"
@@ -136,23 +134,22 @@
                                                 aria-expanded="false"
                                                 aria-haspopup="menu">&#8942;</button>
                                         <div class="row-menu-panel" data-row-menu-panel role="menu" hidden>
-                                            <a role="menuitem" href="${ctx}/user?editId=${user.id}">Edit</a>
+                                            <a role="menuitem" href="${ctx}/user?editId=${user.id}">Edit user</a>
                                             <form method="post" action="${ctx}/user/update">
                                                 <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}">
                                                 <input type="hidden" name="id" value="${user.id}">
                                                 <input type="hidden" name="name" value="<c:out value='${user.name}'/>">
-                                                <input type="hidden" name="username" value="<c:out value='${user.username}'/>">
                                                 <input type="hidden" name="emailId" value="<c:out value='${user.emailId}'/>">
                                                 <input type="hidden" name="mobileNumber" value="<c:out value='${user.mobileNumber}'/>">
                                                 <input type="hidden" name="userRole" value="${user.userRole}">
                                                 <c:choose>
                                                     <c:when test="${user.status == 2}">
                                                         <input type="hidden" name="status" value="1">
-                                                        <button class="is-danger" type="submit" role="menuitem">Activate</button>
+                                                        <button class="is-danger" type="submit" role="menuitem">Activate user</button>
                                                     </c:when>
                                                     <c:otherwise>
                                                         <input type="hidden" name="status" value="2">
-                                                        <button class="is-danger" type="submit" role="menuitem">Suspend</button>
+                                                        <button class="is-danger" type="submit" role="menuitem">Suspend user</button>
                                                     </c:otherwise>
                                                 </c:choose>
                                             </form>
@@ -163,11 +160,11 @@
                         </c:forEach>
                         <c:if test="${empty users}">
                             <tr>
-                                <td colspan="5" class="users-empty">No users found.</td>
+                                <td colspan="6" class="users-empty">No users found.</td>
                             </tr>
                         </c:if>
                         <tr class="grid-empty" hidden>
-                            <td colspan="5">No users match the current search or filters.</td>
+                            <td colspan="6">No users match the current search or filters.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -198,8 +195,8 @@
                         </h2>
                         <p id="user-drawer-sub">
                             <c:choose>
-                                <c:when test="${editMode}">Work email cannot be changed. Account active suspends or restores access.</c:when>
-                                <c:otherwise>Choose the platform first. The fields below follow that choice.</c:otherwise>
+                                <c:when test="${editMode}"><c:out value="${editingUser.name}"/></c:when>
+                                <c:otherwise>They'll get an email invitation to set up access.</c:otherwise>
                             </c:choose>
                         </p>
                     </div>
@@ -237,11 +234,6 @@
                             <span class="field-error" id="fullName-error" aria-live="polite"><c:out value="${fieldErrors.fullName}"/></span>
                         </div>
                         <div class="user-field">
-                            <label for="username">Username</label>
-                            <input id="username" name="username" type="text" placeholder="Enter username" maxlength="25" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" value="<c:out value='${enteredUsername != null ? enteredUsername : editingUser.username}'/>" class="${empty fieldErrors.username ? '' : 'is-invalid'}" aria-describedby="username-error">
-                            <span class="field-error" id="username-error" aria-live="polite"><c:out value="${fieldErrors.username}"/></span>
-                        </div>
-                        <div class="user-field">
                             <label for="email">Work email</label>
                             <input id="email" name="emailId" type="email" placeholder="name@company.com" autocomplete="off" value="<c:out value='${editingUser.emailId}'/>" ${editMode ? 'readonly' : ''} class="${empty fieldErrors.email ? '' : 'is-invalid'}" aria-describedby="email-error">
                             <span class="field-error" id="email-error" aria-live="polite"><c:out value="${fieldErrors.email}"/></span>
@@ -252,8 +244,26 @@
                             <span class="field-error" id="mobile-error" aria-live="polite"><c:out value="${fieldErrors.mobile}"/></span>
                         </div>
                         <div class="user-field">
-                            <label for="role">Role</label>
-                            <select id="role" name="userRole" class="${empty fieldErrors.role ? '' : 'is-invalid'}" aria-describedby="role-error">
+                            <span id="role-label">Role</span>
+                            <div class="users-roles" role="radiogroup" aria-labelledby="role-label">
+                                <c:forEach var="role" items="${roles}">
+                                    <c:set var="roleKey" value="${fn:toLowerCase(role.userRole)}"/>
+                                    <label class="users-role">
+                                        <input type="radio" name="roleChoice" value="${role.id}" ${editMode && editingUser.userRole == role.id ? 'checked' : ''}>
+                                        <span>
+                                            <strong><c:out value="${role.userRole}"/></strong>
+                                            <em>
+                                                <c:choose>
+                                                    <c:when test="${fn:contains(roleKey, 'admin')}">Everything, including users and organisation settings.</c:when>
+                                                    <c:when test="${fn:contains(roleKey, 'view')}">Read-only access to the dashboard, records and reports.</c:when>
+                                                    <c:otherwise>Monitors QDSDs and provisioning.</c:otherwise>
+                                                </c:choose>
+                                            </em>
+                                        </span>
+                                    </label>
+                                </c:forEach>
+                            </div>
+                            <select id="role" name="userRole" class="users-role-select ${empty fieldErrors.role ? '' : 'is-invalid'}" aria-describedby="role-error">
                                 <option value="" ${empty editingUser.userRole ? 'selected' : ''}>Select role</option>
                                 <c:forEach var="role" items="${roles}">
                                     <option value="${role.id}" <c:if test="${editMode && editingUser.userRole == role.id}">selected</c:if>>
@@ -268,7 +278,7 @@
                                 <div class="user-toggle-row">
                                     <div>
                                         <strong>Account active</strong>
-                                        <span>Off suspends the account.</span>
+                                        <span>Turn off to suspend. They're signed out immediately and can't sign in until reactivated.</span>
                                     </div>
                                     <button type="button" class="switch${editingUser.status == 1 ? ' on' : ''}" id="accountActive" aria-pressed="${editingUser.status == 1}">
                                         <span></span>
@@ -299,37 +309,45 @@
                                 <label for="factoryId">Factory</label>
                                 <select id="factoryId" name="factoryId" class="${empty fieldErrors.factoryId ? '' : 'is-invalid'}" aria-describedby="factoryId-error">
                                     <option value="" ${empty factoryId ? 'selected' : ''}>Select factory</option>
-                                    <option value="FACT-001" ${factoryId == 'FACT-001' ? 'selected' : ''}>Factory 1</option>
-                                    <option value="FACT-002" ${factoryId == 'FACT-002' ? 'selected' : ''}>Factory 2</option>
+                                    <c:forEach var="factory" items="${factories}">
+                                        <option value="${factory.id}" ${factoryId == factory.id ? 'selected' : ''}><c:out value="${factory.name}"/></option>
+                                    </c:forEach>
                                 </select>
                                 <span class="field-error" id="factoryId-error" aria-live="polite"><c:out value="${fieldErrors.factoryId}"/></span>
                             </div>
                             <div class="user-field">
                                 <label for="operatorStatus">Status</label>
+                                <c:set var="defaultOperatorStatus" value=""/>
+                                <c:forEach var="statusOption" items="${operatorStatuses}">
+                                    <c:if test="${empty defaultOperatorStatus && fn:toLowerCase(statusOption.name) == 'active'}">
+                                        <c:set var="defaultOperatorStatus" value="${statusOption.id}"/>
+                                    </c:if>
+                                </c:forEach>
+                                <c:if test="${empty defaultOperatorStatus && not empty operatorStatuses}">
+                                    <c:set var="defaultOperatorStatus" value="${operatorStatuses[0].id}"/>
+                                </c:if>
+                                <c:set var="selectedOperatorStatus" value="${empty operatorStatus ? defaultOperatorStatus : operatorStatus}"/>
                                 <select id="operatorStatus" name="operatorStatus" class="${empty fieldErrors.operatorStatus ? '' : 'is-invalid'}" aria-describedby="operatorStatus-error">
-                                    <option value="Active" ${empty operatorStatus || operatorStatus == 'Active' ? 'selected' : ''}>Active</option>
-                                    <option value="Suspended" ${operatorStatus == 'Suspended' ? 'selected' : ''}>Suspended</option>
+                                    <option value="" ${empty selectedOperatorStatus ? 'selected' : ''}>Select status</option>
+                                    <c:forEach var="statusOption" items="${operatorStatuses}">
+                                        <option value="${statusOption.id}" ${selectedOperatorStatus == statusOption.id ? 'selected' : ''}><c:out value="${statusOption.name}"/></option>
+                                    </c:forEach>
                                 </select>
                                 <span class="field-error" id="operatorStatus-error" aria-live="polite"><c:out value="${fieldErrors.operatorStatus}"/></span>
                             </div>
-                            <div class="user-field">
-                                <span class="user-field-label" id="stations-label">Stations</span>
-                                <div class="user-checklist" role="group" aria-labelledby="stations-label">
-                                    <label class="user-check-item">
-                                        <input type="checkbox" name="stations" value="Station 1">
-                                        Station 1
-                                    </label>
-                                    <label class="user-check-item">
-                                        <input type="checkbox" name="stations" value="Station 2" checked="checked">
-                                        Station 2
-                                    </label>
-                                    <label class="user-check-item">
-                                        <input type="checkbox" name="stations" value="Station 3">
-                                        Station 3
-                                    </label>
-                                </div>
+                            <div class="user-field" id="stationField" hidden>
+                                <span class="user-field-label" id="stations-label">Station</span>
+                                <div class="user-checklist" id="stationList" role="radiogroup" aria-labelledby="stations-label"></div>
+                                <p class="user-field-hint" id="stationEmpty" hidden>No enrolled station is available for the selected factory.</p>
                                 <span class="user-field-hint">Only stations enrolled for the selected factory. The station certificate stays in the station.</span>
-                                <span class="field-error" id="stations-error" aria-live="polite"><c:out value="${fieldErrors.stations}"/></span>
+                                <span class="field-error" id="stations-error" aria-live="polite"><c:out value="${fieldErrors.station}"/></span>
+                            </div>
+                            <div id="stationSource" hidden>
+                                <c:forEach var="stationOption" items="${stations}">
+                                    <span data-station-id="${stationOption.id}"
+                                          data-factory-id="${stationOption.factoryId}"
+                                          data-station-name="<c:out value='${stationOption.name}'/>"></span>
+                                </c:forEach>
                             </div>
                             <div class="callout user-factory-note">This person does not sign in to the Back Office and is not given a Back Office role. There is no password and no factory-wipe permission on this form.</div>
                         </div>
@@ -391,19 +409,27 @@
     function getFilteredRows() {
         const searchValue = searchInput.value.trim().toLowerCase();
         return allRows.filter(function(row) {
+            const roleFilter = document.getElementById("roleFilter");
             const matchesStatus = statusFilter === "" || row.dataset.filter === statusFilter;
-            const searchText = Array.from(row.cells)
+            const matchesRole = !roleFilter || roleFilter.value === "" || (row.dataset.role || "") === roleFilter.value;
+            const searchText = (Array.from(row.cells)
                 .filter(function(cell) { return !cell.hasAttribute("data-search-ignore"); })
                 .map(function(cell) { return cell.innerText; })
-                .join(" ")
+                .join(" ") + " " + (row.dataset.search || ""))
                 .toLowerCase();
             const matchesSearch = searchText.includes(searchValue);
-            return matchesStatus && matchesSearch;
+            return matchesStatus && matchesRole && matchesSearch;
         });
     }
 
     function renderUsers() {
-        const filteredRows = getFilteredRows();
+        const sort = document.getElementById("userSort");
+        const filteredRows = getFilteredRows().sort(function(a, b) {
+            const key = sort && sort.value === "role" ? "role" : "name";
+            const left = key === "role" ? (a.dataset.role || "") : a.innerText;
+            const right = key === "role" ? (b.dataset.role || "") : b.innerText;
+            return left.localeCompare(right);
+        });
         const pageSize = Number(pageSizeSelect.value);
         const totalRecords = filteredRows.length;
         const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize) || 1);
@@ -435,6 +461,34 @@
             renderUsers();
         });
     }
+
+    const roleFilter = document.getElementById("roleFilter");
+    if (roleFilter) {
+        const names = new Set(allRows.map(function(row) { return row.dataset.role || ""; }).filter(Boolean));
+        Array.from(names).sort().forEach(function(name) {
+            const option = document.createElement("option");
+            option.value = name;
+            option.textContent = name;
+            roleFilter.appendChild(option);
+        });
+        roleFilter.addEventListener("change", function() {
+            currentPage = 1;
+            renderUsers();
+        });
+    }
+    const userSort = document.getElementById("userSort");
+    if (userSort) {
+        userSort.addEventListener("change", function() {
+            currentPage = 1;
+            renderUsers();
+        });
+    }
+    document.querySelectorAll(".users-role input").forEach(function(radio) {
+        radio.addEventListener("change", function() {
+            const roleSelect = document.getElementById("role");
+            if (roleSelect) roleSelect.value = radio.value;
+        });
+    });
 
     searchInput.addEventListener("input", function() {
         currentPage = 1;
@@ -500,6 +554,66 @@
     const backChoice = document.getElementById("userPlatformBack");
     const userSubmitBtn = document.getElementById("userSubmitBtn");
     const platformInput = document.getElementById("platform");
+    const factorySelect = document.getElementById("factoryId");
+    const stationField = document.getElementById("stationField");
+    const stationList = document.getElementById("stationList");
+    const stationEmpty = document.getElementById("stationEmpty");
+    const stationSource = document.getElementById("stationSource");
+    const restoredStation = "${station}";
+    const backOfficeAction = userForm ? userForm.getAttribute("action") : "";
+    const operatorAction = "${ctx}/user/operator";
+
+    function stationsForFactory(factoryId) {
+        if (!stationSource || !factoryId) {
+            return [];
+        }
+        return Array.from(stationSource.querySelectorAll("[data-station-id]")).filter(function(item) {
+            return item.getAttribute("data-factory-id") === factoryId;
+        });
+    }
+
+    function renderStations(keepSelection) {
+        if (!stationField || !stationList || !factorySelect) {
+            return;
+        }
+        const factoryId = factorySelect.value;
+        stationList.replaceChildren();
+        if (!factoryId) {
+            stationField.hidden = true;
+            if (stationEmpty) {
+                stationEmpty.hidden = true;
+            }
+            return;
+        }
+        stationField.hidden = false;
+        const stations = stationsForFactory(factoryId);
+        if (stationEmpty) {
+            stationEmpty.hidden = stations.length !== 0;
+        }
+        stations.forEach(function(item) {
+            const stationId = item.getAttribute("data-station-id");
+            const label = document.createElement("label");
+            label.className = "user-check-item";
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = "station";
+            radio.value = stationId;
+            if (keepSelection && restoredStation && restoredStation === stationId) {
+                radio.checked = true;
+            }
+            label.appendChild(radio);
+            label.appendChild(document.createTextNode(item.getAttribute("data-station-name") || ""));
+            stationList.appendChild(label);
+        });
+    }
+
+    if (factorySelect) {
+        factorySelect.addEventListener("change", function() {
+            renderStations(false);
+        });
+        renderStations(true);
+    }
+
     if (userForm && factoryChoice && backChoice && userSubmitBtn) {
         const setUserAction = function() {
             const factory = factoryChoice.checked;
@@ -507,71 +621,19 @@
             if (platformInput) {
                 platformInput.value = factory ? "factory" : "backoffice";
             }
+            userForm.setAttribute("action", factory ? operatorAction : backOfficeAction);
         };
         factoryChoice.addEventListener("change", setUserAction);
         backChoice.addEventListener("change", setUserAction);
         setUserAction();
     }
 
-    const usernameInput = document.getElementById("username");
-    const usernameError = document.getElementById("username-error");
-
-    function usernameTaken(value) {
-        const editingId = userForm ? (userForm.dataset.editingId || "") : "";
-        const normalized = value.trim().toLowerCase();
-        return allRows.some(function(row) {
-            const existing = (row.dataset.username || "").trim().toLowerCase();
-            if (existing === "" || existing !== normalized) {
-                return false;
-            }
-            return String(row.dataset.userId || "") !== String(editingId);
-        });
-    }
-
-    function validateUsername() {
-        if (!usernameInput) {
-            return "";
-        }
-        const value = usernameInput.value.trim();
-        if (value === "") {
-            return "Please enter a username.";
-        }
-        if (!/^[A-Za-z0-9._-]{1,25}$/.test(value)) {
-            return "Username can contain only letters, numbers, dots, underscores, and hyphens, up to 25 characters.";
-        }
-        if (usernameTaken(value)) {
-            return "A user with this username already exists.";
-        }
-        return "";
-    }
-
-    function showUsernameError(message) {
-        if (!usernameInput || !usernameError) {
-            return;
-        }
-        usernameError.textContent = message;
-        usernameInput.classList.toggle("is-invalid", message !== "");
-    }
-
-    if (usernameInput) {
-        usernameInput.addEventListener("input", function() {
-            if (usernameError && usernameError.textContent !== "") {
-                showUsernameError(validateUsername());
-            }
-        });
-    }
-
     if (userForm) {
-        userForm.addEventListener("submit", function(event) {
-            if (factoryChoice && factoryChoice.checked) {
-                event.preventDefault();
-                return;
-            }
-            const message = validateUsername();
-            if (message !== "") {
-                event.preventDefault();
-                showUsernameError(message);
-                usernameInput.focus();
+        userForm.addEventListener("submit", function() {
+            const chosen = userForm.querySelector(".users-role input:checked");
+            const roleSelect = document.getElementById("role");
+            if (chosen && roleSelect) {
+                roleSelect.value = chosen.value;
             }
         });
     }

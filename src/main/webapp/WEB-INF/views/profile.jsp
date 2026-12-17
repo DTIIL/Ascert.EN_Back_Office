@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=17">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=37">
 </head>
 <body>
 <section class="app-shell">
@@ -30,6 +30,7 @@
                 </div>
             </header>
 
+            <div class="hs-stack">
             <article class="settings-card profile-identity">
                 <div class="profile-identity-main">
                     <span class="profile-avatar" aria-hidden="true"><c:out value="${profileInitials}"/></span>
@@ -101,16 +102,12 @@
                         <dt>Organisation</dt>
                         <dd><c:out value="${empty profileOrganisation ? '—' : profileOrganisation}"/></dd>
                     </div>
-                    <div class="detail-row">
+                    <div class="detail-row is-status">
                         <dt>Account status</dt>
-                        <dd>
-                            <c:choose>
-                                <c:when test="${not empty profileStatus}">
-                                    <span class="status-live tone-${profileStatusTone}"><c:out value="${profileStatus}"/></span>
-                                </c:when>
-                                <c:otherwise>—</c:otherwise>
-                            </c:choose>
-                        </dd>
+                        <dd><c:out value="${empty profileStatus ? '—' : profileStatus}"/></dd>
+                        <c:if test="${not empty profileStatus}">
+                            <span class="status-live tone-${profileStatusTone}"><c:out value="${profileStatus}"/></span>
+                        </c:if>
                     </div>
                     <div class="detail-row">
                         <dt>Last login</dt>
@@ -122,6 +119,7 @@
                     </div>
                 </dl>
             </article>
+            </div>
         </section>
 
         <c:if test="${profileFormOpen}">

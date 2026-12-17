@@ -15,7 +15,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 @Controller
@@ -49,6 +48,18 @@ public class UserManagementController {
 
         model.addAttribute("rolesById", rolesById);
         model.addAttribute("roles", roles);
+        model.addAttribute(
+                "factories",
+                userManagementService.getActiveFactories()
+        );
+        model.addAttribute(
+                "stations",
+                userManagementService.getEnrolledStations()
+        );
+        model.addAttribute(
+                "operatorStatuses",
+                userManagementService.getActiveOperatorStatuses()
+        );
 
         model.addAttribute(
                 "userName",
@@ -97,10 +108,21 @@ public class UserManagementController {
         return "users";
     }
 
+    /** Safety net if SSO silent check returns here as GET. */
+    @GetMapping("/user/add")
+    public String addUserFormGet() {
+        return "redirect:/user?showForm=true";
+    }
+
+    /** Safety net if SSO silent check returns here as GET. */
+    @GetMapping("/user/operator")
+    public String addOperatorFormGet() {
+        return "redirect:/user?showForm=true";
+    }
+
     @PostMapping("/user/add")
     public String addUser(
             @RequestParam String name,
-            @RequestParam String username,
             @RequestParam String emailId,
             @RequestParam String mobileNumber,
             @RequestParam Integer userRole,
@@ -110,34 +132,71 @@ public class UserManagementController {
 
         try {
 
-            // Generate password and save the new user.
-            String generatedPassword =
-                    userManagementService.addUser(
-                            name,
-                            username,
-                            emailId,
-                            mobileNumber,
-                            userRole,
-                            status,
-                            request.getRemoteAddr()
-                    );
+            userManagementService.addUser(
+                    name,
+                    emailId,
+                    mobileNumber,
+                    userRole,
+                    status,
+                    request.getRemoteAddr()
+            );
 
             redirectAttributes.addFlashAttribute(
                     "success",
                     "User added successfully."
             );
 
-            // Display generated password to Admin.
+            return "redirect:/user";
+
+        } catch (IllegalArgumentException exception) {
+
+            rejectUserForm(redirectAttributes, exception);
+
+            return "redirect:/user?showForm=true";
+        }
+    }
+
+    @PostMapping("/user/operator")
+    public String addFactoryOperator(
+            @RequestParam(required = false) String operatorName,
+            @RequestParam(required = false) String operatorId,
+            @RequestParam(required = false) String factoryId,
+            @RequestParam(required = false) String station,
+            @RequestParam(required = false) String operatorStatus,
+            HttpServletRequest request,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+
+        try {
+            Object userId = session.getAttribute("loggedInUserId");
+            Long createdBy = userId instanceof Number id ? id.longValue() : null;
+
+            userManagementService.addFactoryOperator(
+                    operatorName,
+                    operatorId,
+                    factoryId,
+                    station,
+                    operatorStatus,
+                    createdBy,
+                    request.getRemoteAddr()
+            );
+
             redirectAttributes.addFlashAttribute(
-                    "generatedPassword",
-                    generatedPassword
+                    "success",
+                    "Operator added successfully."
             );
 
             return "redirect:/user";
 
         } catch (IllegalArgumentException exception) {
 
-            rejectUserForm(redirectAttributes, exception, username);
+            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            redirectAttributes.addFlashAttribute("platform", "factory");
+            redirectAttributes.addFlashAttribute("operatorName", operatorName);
+            redirectAttributes.addFlashAttribute("operatorId", operatorId);
+            redirectAttributes.addFlashAttribute("factoryId", factoryId);
+            redirectAttributes.addFlashAttribute("station", station);
+            redirectAttributes.addFlashAttribute("operatorStatus", operatorStatus);
 
             return "redirect:/user?showForm=true";
         }
@@ -147,7 +206,6 @@ public class UserManagementController {
     public String updateUser(
             @RequestParam Long id,
             @RequestParam String name,
-            @RequestParam String username,
             @RequestParam String emailId,
             @RequestParam String mobileNumber,
             @RequestParam Integer userRole,
@@ -160,7 +218,6 @@ public class UserManagementController {
             userManagementService.updateUser(
                     id,
                     name,
-                    username,
                     emailId,
                     mobileNumber,
                     userRole,
@@ -177,34 +234,16 @@ public class UserManagementController {
 
         } catch (IllegalArgumentException exception) {
 
-            rejectUserForm(redirectAttributes, exception, username);
+            rejectUserForm(redirectAttributes, exception);
 
             return "redirect:/user?editId=" + id;
         }
     }
 
-    // Username problems stay on the username field. Other messages stay in the page banner.
     private void rejectUserForm(
             RedirectAttributes redirectAttributes,
-            IllegalArgumentException exception,
-            String username) {
+            IllegalArgumentException exception) {
 
-        String message = exception.getMessage();
-
-        if (message != null
-                && message.toLowerCase(Locale.ROOT).contains("username")) {
-
-            redirectAttributes.addFlashAttribute(
-                    "fieldErrors",
-                    Map.of("username", message)
-            );
-            redirectAttributes.addFlashAttribute(
-                    "enteredUsername",
-                    username == null ? "" : username
-            );
-            return;
-        }
-
-        redirectAttributes.addFlashAttribute("error", message);
+        redirectAttributes.addFlashAttribute("error", exception.getMessage());
     }
 }

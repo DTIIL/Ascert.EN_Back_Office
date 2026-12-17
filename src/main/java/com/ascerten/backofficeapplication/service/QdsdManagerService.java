@@ -9,6 +9,7 @@ import com.ascerten.backofficeapplication.dto.ErrorLogResponse;
 import com.ascerten.backofficeapplication.dto.ActivityHistoryResponse;
 import com.ascerten.backofficeapplication.enums.SigningStatus;
 import com.ascerten.backofficeapplication.repository.QdsdManagerRepository;
+import com.ascerten.backofficeapplication.util.PiiMasking;
 
 
 import org.springframework.stereotype.Service;
@@ -106,11 +107,11 @@ public class QdsdManagerService {
                 toStringValue(row[15]),
                 toStringValue(row[16]),
                 formatDate(row[17]),
-                toStringValue(row[18]),
-                toStringValue(row[19]),
-                toStringValue(row[20]),
+                PiiMasking.name(toStringValue(row[18])),
+                PiiMasking.email(toStringValue(row[19])),
+                PiiMasking.mobile(toStringValue(row[20])),
                 toStringValue(row[21]),
-                toStringValue(row[22]),
+                PiiMasking.name(toStringValue(row[22])),
                 toStringValue(row[23]),
                 toStringValue(row[24]),
                 toStringValue(row[25]),
@@ -124,7 +125,7 @@ public class QdsdManagerService {
                 formatDate(row[33]),
                 formatDate(row[34]),
                 toStringValue(row[35]),
-                toStringValue(row[36]),
+                PiiMasking.name(toStringValue(row[36])),
                 toStringValue(row[37]),
                 toStringValue(row[38]),
                 // Calculated status fields
@@ -147,7 +148,7 @@ public class QdsdManagerService {
                     formatDate(row[1]),
                     toStringValue(row[2]),
                     toStringValue(row[3]),
-                    toStringValue(row[4]),
+                    PiiMasking.name(toStringValue(row[4])),
                     toLong(row[5]),
                     toStringValue(row[6])
             );
@@ -171,7 +172,7 @@ public class QdsdManagerService {
                     formatDate(row[1]),
                     toStringValue(row[2]),
                     toStringValue(row[3]),
-                    toStringValue(row[4])
+                    hostDetailsOrNotApplicable(toStringValue(row[4]))
             );
             errorLogList.add(response);
         }
@@ -195,7 +196,7 @@ public class QdsdManagerService {
                     formatDate(row[1]),
                     toStringValue(row[2]),
                     SigningStatus.labelFor(toStringValue(row[3])),
-                    toStringValue(row[4]),
+                    PiiMasking.name(toStringValue(row[4])),
                     toStringValue(row[5])
             );
             historyList.add(response);
@@ -224,7 +225,7 @@ public class QdsdManagerService {
                     formatDate(row[1]),
                     toStringValue(row[2]),
                     toStringValue(row[3]),
-                    toStringValue(row[4])
+                    hostDetailsOrNotApplicable(toStringValue(row[4]))
             );
             activityList.add(response);
         }
@@ -242,6 +243,16 @@ public class QdsdManagerService {
     // Convert Object to String
     private String toStringValue(Object value) {
         return value != null ? value.toString() : null;
+    }
+
+    // Activity History shows a host when one is stored. Blank hosts are labeled clearly.
+    private String hostDetailsOrNotApplicable(String hostDetails) {
+        if (hostDetails == null || hostDetails.isBlank()
+                || "-".equals(hostDetails.trim())
+                || "—".equals(hostDetails.trim())) {
+            return "Not applicable";
+        }
+        return hostDetails.trim();
     }
 
 

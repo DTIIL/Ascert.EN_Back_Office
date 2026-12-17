@@ -19,4 +19,10 @@ public interface LoginAuditRepository extends JpaRepository<LoginAudit, Long> {
             Long usersDetailsId,
             String loginResult
     );
+
+    List<LoginAudit> findByUsersDetailsIdAndLoginResultAndSessionStatusOrderByLoginAtDesc(
+            Long usersDetailsId,
+            String loginResult,
+            String sessionStatus
+    );
 }

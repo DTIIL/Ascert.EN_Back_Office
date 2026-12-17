@@ -1,4 +1,4 @@
-﻿<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
 
@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=16">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=37">
 </head>
 <body>
 <section class="app-shell">
@@ -24,9 +24,10 @@
                     <h1>Settings</h1>
                     <p>Organisation-wide rules for Ascert.en (DTII). Changes apply to every user and are recorded in the audit log.</p>
                 </div>
-                <span class="admin-pill">Admin only</span>
+                <span class="hs-admin">Admin only</span>
             </header>
 
+            <div class="hs-stack">
             <article class="settings-card policy-card">
                 <header class="policy-card-head">
                     <h2>Sign-in policy</h2>
@@ -36,21 +37,10 @@
                 <div class="policy-row">
                     <div>
                         <strong>Require SSO</strong>
-                        <span>Users must sign in with the organisation identity provider.</span>
+                        <span>Users must sign in with the organisation identity provider. Email and password sign-in is not available.</span>
                     </div>
                     <label class="policy-switch">
-                        <input type="checkbox" checked aria-label="Require SSO">
-                        <span></span>
-                    </label>
-                </div>
-
-                <div class="policy-row">
-                    <div>
-                        <strong>Allow email and password as a fallback</strong>
-                        <span>For admins only, when SSO is unavailable.</span>
-                    </div>
-                    <label class="policy-switch">
-                        <input type="checkbox" aria-label="Allow email and password as a fallback">
+                        <input type="checkbox" checked disabled aria-label="Require SSO">
                         <span></span>
                     </label>
                 </div>
@@ -159,6 +149,7 @@
                     </select>
                 </div>
             </article>
+            </div>
         </section>
     </main>
 </section>

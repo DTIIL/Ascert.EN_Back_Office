@@ -1,3 +1,4 @@
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <nav class="sidenav" aria-label="Main">
 
     <div class="sidenav-brand">
@@ -82,8 +83,7 @@
             </li>
         </c:if>
 
-        <%-- Settings remains available in code. The link is hidden until organisation settings are ready. --%>
-        <c:if test="${canSettings and false}">
+        <c:if test="${canSettings}">
             <li>
                 <a href="${pageContext.request.contextPath}/settings"
                    class="sidenav-link${activeModule eq 'SETTINGS' ? ' active' : ''}"
@@ -108,7 +108,15 @@
                     aria-expanded="false"
                     aria-haspopup="menu"
                     aria-controls="logoutMenu">
-                <span class="account-avatar" aria-hidden="true"><c:out value="${empty userName ? '?' : userName.substring(0, 1).toUpperCase()}"/></span>
+                <c:set var="avatar" value="?"/>
+                <c:if test="${not empty userName}">
+                    <c:set var="nameParts" value="${fn:split(fn:trim(userName), ' ')}"/>
+                    <c:set var="avatar" value="${fn:toUpperCase(fn:substring(nameParts[0], 0, 1))}"/>
+                    <c:if test="${fn:length(nameParts) gt 1 and not empty nameParts[1]}">
+                        <c:set var="avatar" value="${avatar}${fn:toUpperCase(fn:substring(nameParts[1], 0, 1))}"/>
+                    </c:if>
+                </c:if>
+                <span class="account-avatar" aria-hidden="true"><c:out value="${avatar}"/></span>
                 <span class="account-text">
                     <span class="account-name"><c:out value="${userName}"/></span>
                     <span class="account-role"><c:out value="${userRole}"/></span>

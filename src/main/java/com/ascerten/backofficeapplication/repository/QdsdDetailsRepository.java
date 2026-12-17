@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import com.ascerten.backofficeapplication.dto.ReportRowProjection;
 import com.ascerten.backofficeapplication.dto.QdsdReportProjection;
 import com.ascerten.backofficeapplication.entity.QdsdDetails;
+import com.ascerten.backofficeapplication.util.PairingActivityLabel;
 
 @Repository
 public interface QdsdDetailsRepository
@@ -32,7 +33,17 @@ public interface QdsdDetailsRepository
                 md.device_id AS "deviceId",
                 md.device_model AS "deviceModel",
                 qd.lifecycle AS "lifecycle",
-                mqs.status AS "qdsdStatus",
+                CASE
+                    WHEN LOWER(TRIM(mqs.status)) IN ('paired', 'not paired')
+                     AND EXISTS (
+                        SELECT 1
+                        FROM public.qdsd_mobile_registration pending_pairing
+                        WHERE pending_pairing.qdsd_id = qd.id
+                          AND pending_pairing.status IN (4, 8, 9)
+                     )
+                    THEN 'Not Paired'
+                    ELSE mqs.status
+                END AS "qdsdStatus",
                 TO_CHAR(
                     COALESCE(qd.updated_date, qd.created_date)
                         AT TIME ZONE 'Asia/Kolkata',
@@ -56,7 +67,10 @@ public interface QdsdDetailsRepository
             qd.qdsd_id AS "qdsdId",
             md.device_id AS "deviceId",
             md.device_model AS "deviceModel",
-            mqa.action_name AS "actionName",
+            """
+            + PairingActivityLabel.REPORT
+            + """
+             AS "actionName",
             TO_CHAR(
                 al.created_date AT TIME ZONE 'Asia/Kolkata',
                 'DD Mon YYYY, HH12:MI AM'
@@ -144,30 +158,56 @@ public interface QdsdDetailsRepository
     List<ReportRowProjection> findDeviceReport();
 
 
-    // Failure Report
-    // Pairing/DSC failures from action log; signing failures from qdsd_signing_details
-    // (status 24 + reason) so "Signing Failed" action-log rows are not duplicated.
+    // Failure Report — every Activity History failure already stored in the DB.
+    // Action-log failures use the same action names as QDSD error history.
+    // Signing declined/failed/expired rows with no matching action log are added
+    // so History signing records are not dropped. Read-only; no schema change.
     @Query(value = """
         SELECT
             al.id AS "recordId",
             qd.qdsd_id AS "qdsdId",
             md.device_id AS "deviceId",
             md.device_model AS "deviceModel",
-            mqa.action_name AS "actionName",
+            """
+            + PairingActivityLabel.REPORT
+            + """
+             AS "actionName",
             TO_CHAR(
                 al.created_date AT TIME ZONE 'Asia/Kolkata',
                 'DD Mon YYYY, HH12:MI AM'
             ) AS "eventDate",
-            'Failure event'::varchar AS "status",
-            NULL::varchar AS "subscriberName",
-            NULL::varchar AS "organization",
+            """
+            + PairingActivityLabel.REPORT
+            + """
+             AS "status",
+            qs.requester_name AS "subscriberName",
+            COALESCE(NULLIF(BTRIM(qs.organization), ''), sd.organization_name) AS "organization",
             NULL::varchar AS "serialNumber",
             NULL::varchar AS "certificateType",
-            NULL::varchar AS "transactionId",
-            NULL::varchar AS "documentName",
-            NULL::varchar AS "signingPlatform",
+            al.transaction_id AS "transactionId",
+            qs.doc_name AS "documentName",
+            qs.signing_platform AS "signingPlatform",
             NULL::varchar AS "signedDate",
-            dsc.failure_reason AS "failureReason",
+            COALESCE(
+                CASE
+                    WHEN mqa.action_name IN (
+                        'Signing Declined',
+                        'Signing Failed',
+                        'Signing Approval Expired'
+                    ) THEN COALESCE(
+                        NULLIF(BTRIM(qs.failure_reason), ''),
+                        NULLIF(BTRIM(qs.approval_remarks), '')
+                    )
+                END,
+                CASE
+                    WHEN mqa.action_name = 'DSC Download Failed' THEN dsc.failure_reason
+                END,
+                NULLIF(BTRIM(al.host_details), ''),
+                NULLIF(BTRIM(qs.doc_name), ''),
+                """
+                + PairingActivityLabel.REPORT
+                + """
+            ) AS "failureReason",
             al.created_date AS sort_date
         FROM public.qdsd_action_log al
         JOIN public.master_qdsd_action mqa
@@ -178,6 +218,27 @@ public interface QdsdDetailsRepository
             ON p.id = al.pairing_id
         LEFT JOIN public.mobile_device_details md
             ON md.id = COALESCE(al.mobile_device_id, p.mobile_device_id)
+        LEFT JOIN public.subscriber_details sd
+            ON sd.id = md.subscriber_id
+        LEFT JOIN LATERAL (
+            SELECT
+                signing.failure_reason,
+                signing.approval_remarks,
+                signing.doc_name,
+                signing.organization,
+                signing.requester_name,
+                signing.signing_platform
+            FROM public.qdsd_signing_details signing
+            WHERE signing.qdsd_id = al.qdsd_id
+              AND al.transaction_id IS NOT NULL
+              AND signing.transaction_id = al.transaction_id
+            ORDER BY signing.created_date DESC, signing.id DESC
+            LIMIT 1
+        ) qs ON mqa.action_name IN (
+            'Signing Declined',
+            'Signing Failed',
+            'Signing Approval Expired'
+        )
         LEFT JOIN LATERAL (
             SELECT NULLIF(
                        (regexp_match(
@@ -210,7 +271,19 @@ public interface QdsdDetailsRepository
             'Pairing Failed',
             'Pairing Request Expired',
             'Pairing Declined',
-            'DSC Download Failed'
+            'Pairing Cancelled',
+            'QDSD Login Declined',
+            'Login Request Expired',
+            'DSC Download Failed',
+            'DSC Download Declined',
+            'DSC Download Approval Expired',
+            'DSC Download Cancelled',
+            'DSC Pre-approval Cancelled',
+            'DSC Removal Declined',
+            'DSC Removal Expired',
+            'Signing Declined',
+            'Signing Failed',
+            'Signing Approval Expired'
         )
 
         UNION ALL
@@ -220,23 +293,50 @@ public interface QdsdDetailsRepository
             qd.qdsd_id AS "qdsdId",
             md.device_id AS "deviceId",
             md.device_model AS "deviceModel",
-            'Signing failure'::varchar AS "actionName",
+            CASE qs.status
+                WHEN 21 THEN 'Signing Declined'
+                WHEN 24 THEN 'Signing Failed'
+                WHEN 25 THEN 'Signing Approval Expired'
+                ELSE 'Signing failure'
+            END AS "actionName",
             TO_CHAR(
-                COALESCE(qs.updated_date, qs.created_date)
-                    AT TIME ZONE 'Asia/Kolkata',
+                CASE
+                    WHEN qs.status = 21 THEN COALESCE(qs.approval_date, qs.updated_date, qs.created_date)
+                    WHEN qs.status = 25 THEN COALESCE(qs.updated_date, qs.expires_at, qs.created_date)
+                    ELSE COALESCE(qs.updated_date, qs.created_date)
+                END AT TIME ZONE 'Asia/Kolkata',
                 'DD Mon YYYY, HH12:MI AM'
             ) AS "eventDate",
-            CAST(qs.status AS varchar) AS "status",
+            CASE qs.status
+                WHEN 21 THEN 'Signing Declined'
+                WHEN 24 THEN 'Signing Failed'
+                WHEN 25 THEN 'Signing Approval Expired'
+                ELSE 'Signing failure'
+            END AS "status",
             qs.requester_name AS "subscriberName",
-            qs.organization AS "organization",
+            COALESCE(NULLIF(BTRIM(qs.organization), ''), sd.organization_name) AS "organization",
             NULL::varchar AS "serialNumber",
             NULL::varchar AS "certificateType",
             qs.transaction_id AS "transactionId",
             qs.doc_name AS "documentName",
             qs.signing_platform AS "signingPlatform",
             NULL::varchar AS "signedDate",
-            qs.failure_reason AS "failureReason",
-            COALESCE(qs.updated_date, qs.created_date) AS sort_date
+            COALESCE(
+                NULLIF(BTRIM(qs.failure_reason), ''),
+                NULLIF(BTRIM(qs.approval_remarks), ''),
+                NULLIF(BTRIM(qs.doc_name), ''),
+                CASE qs.status
+                    WHEN 21 THEN 'Signing Declined'
+                    WHEN 24 THEN 'Signing Failed'
+                    WHEN 25 THEN 'Signing Approval Expired'
+                    ELSE 'Signing failure'
+                END
+            ) AS "failureReason",
+            CASE
+                WHEN qs.status = 21 THEN COALESCE(qs.approval_date, qs.updated_date, qs.created_date)
+                WHEN qs.status = 25 THEN COALESCE(qs.updated_date, qs.expires_at, qs.created_date)
+                ELSE COALESCE(qs.updated_date, qs.created_date)
+            END AS sort_date
         FROM public.qdsd_signing_details qs
         JOIN public.qdsd_details qd
             ON qs.qdsd_id = qd.id
@@ -244,8 +344,23 @@ public interface QdsdDetailsRepository
             ON p.id = qs.pairing_id
         LEFT JOIN public.mobile_device_details md
             ON md.id = p.mobile_device_id
-        WHERE qs.status = 24
-          AND qs.failure_reason IS NOT NULL
+        LEFT JOIN public.subscriber_details sd
+            ON sd.id = md.subscriber_id
+        WHERE qs.status IN (21, 24, 25)
+          AND NOT EXISTS (
+              SELECT 1
+              FROM public.qdsd_action_log al
+              JOIN public.master_qdsd_action mqa
+                  ON mqa.id = al.action_id
+              WHERE al.qdsd_id = qs.qdsd_id
+                AND al.transaction_id IS NOT NULL
+                AND al.transaction_id = qs.transaction_id
+                AND mqa.action_name = CASE qs.status
+                    WHEN 21 THEN 'Signing Declined'
+                    WHEN 24 THEN 'Signing Failed'
+                    WHEN 25 THEN 'Signing Approval Expired'
+                END
+          )
         ORDER BY sort_date DESC
         """, nativeQuery = true)
     List<ReportRowProjection> findFailureReport();

@@ -26,6 +26,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/access-denied",
                         "/oauth2/**",
                         "/login/oauth2/**",
+                        "/sso/frontchannel-logout",
+                        "/sso/session-check",
                         "/css/**",
                         "/js/**",
                         "/images/**",

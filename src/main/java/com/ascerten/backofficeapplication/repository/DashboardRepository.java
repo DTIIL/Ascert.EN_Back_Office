@@ -52,13 +52,29 @@ public class DashboardRepository {
                     q.id,
                     q.qdsd_id,
                     s.name AS subscriber_name,
-                    ms.status AS pairing_status,
+                    CASE
+                        WHEN LOWER(TRIM(ms.status)) IN ('paired', 'not paired')
+                         AND EXISTS (
+                            SELECT 1
+                            FROM qdsd_mobile_registration pending_pairing
+                            WHERE pending_pairing.qdsd_id = q.id
+                              AND pending_pairing.status IN (4, 8, 9)
+                         )
+                        THEN 'Not Paired'
+                        ELSE ms.status
+                    END AS pairing_status,
                     current_pairing.created_date AS paired_at,
                     CASE
                         WHEN LOWER(TRIM(ms.status)) = 'suspended' THEN 'Suspended'
                         WHEN LOWER(TRIM(ms.status)) = 'lost' THEN 'Lost'
                         WHEN LOWER(TRIM(ms.status)) = 'personalising' THEN 'Personalising'
                         WHEN LOWER(TRIM(ms.status)) = 'not paired' THEN q.lifecycle
+                        WHEN EXISTS (
+                            SELECT 1
+                            FROM qdsd_mobile_registration pending_pairing
+                            WHERE pending_pairing.qdsd_id = q.id
+                              AND pending_pairing.status IN (4, 8, 9)
+                        ) THEN q.lifecycle
                         WHEN LOWER(TRIM(ms.status)) = 'paired'
                              AND current_pairing.id IS NOT NULL
                              AND q.lifecycle IN ('ACTIVE', 'BOUND', 'READY')
@@ -102,6 +118,15 @@ public class DashboardRepository {
                     FROM qdsd_downloaded_certificates c
                     WHERE c.qdsd_id = q.id
                       AND current_pairing.id IS NOT NULL
+                      AND LOWER(TRIM(ms.status)) = 'paired'
+                      AND q.mobile_device_id IS NOT NULL
+                      AND s.id IS NOT NULL
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM qdsd_mobile_registration pending_pairing
+                          WHERE pending_pairing.qdsd_id = q.id
+                            AND pending_pairing.status IN (4, 8, 9)
+                      )
                       AND (
                           c.pairing_id = current_pairing.id
                           OR (

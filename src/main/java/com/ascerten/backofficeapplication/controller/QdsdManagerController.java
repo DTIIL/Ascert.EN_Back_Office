@@ -8,6 +8,7 @@ import com.ascerten.backofficeapplication.dto.SigningHistoryResponse;
 import com.ascerten.backofficeapplication.dto.ErrorLogResponse;
 import com.ascerten.backofficeapplication.dto.ActivityHistoryResponse;
 import com.ascerten.backofficeapplication.service.QdsdManagerService;
+import com.ascerten.backofficeapplication.util.PiiMasking;
 
 
 import jakarta.servlet.http.HttpSession;
@@ -23,8 +24,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -84,6 +88,8 @@ public class QdsdManagerController {
             @RequestParam(required = false) String qdsdStatus,
             @RequestParam(required = false) String fromDate,
             @RequestParam(required = false) String toDate,
+            @RequestParam(required = false) String organization,
+            @RequestParam(required = false) String sort,
             @RequestParam(required = false) String page,
             @RequestParam(required = false) String size) {
 
@@ -94,7 +100,30 @@ public class QdsdManagerController {
         model.addAttribute("userRole", session.getAttribute("loggedInRoleName"));
 
         // Fetch all QDSD records
-        List<QdsdManagerResponse> qdsdList = qdsdManagerService.getQdsdList();
+        List<QdsdManagerResponse> allQdsds = qdsdManagerService.getQdsdList();
+        List<QdsdManagerResponse> qdsdList = allQdsds;
+
+        Map<String, Long> statusCounts = new LinkedHashMap<>();
+        statusCounts.put("all", (long) allQdsds.size());
+        statusCounts.put("ready", countStatus(allQdsds, "Ready"));
+        statusCounts.put("waiting", countStatus(allQdsds, "Waiting for DSC"));
+        statusCounts.put("failed", allQdsds.stream()
+                .filter(qdsd -> "Download Failed".equalsIgnoreCase(qdsd.getDownloadStatus()))
+                .count());
+        statusCounts.put("notPaired", allQdsds.stream()
+                .filter(qdsd -> "Not Paired".equalsIgnoreCase(qdsd.getPairingStatus()))
+                .count());
+        statusCounts.put("suspended", countStatus(allQdsds, "Suspended"));
+
+        List<String> organizationOptions = allQdsds.stream()
+                .map(QdsdManagerResponse::getOrganization)
+                .filter(this::hasText)
+                .map(String::trim)
+                .distinct()
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .collect(Collectors.toList());
+        String selectedOrganization = validateStatus(organization, organizationOptions);
+        String selectedSort = "subscriber".equals(sort) || "qdsd".equals(sort) ? sort : "lastUsed";
 
         // Build filter options from the database and the loaded records
         List<String> pairingStatusOptions = qdsdManagerService.getPairingStatuses();
@@ -137,6 +166,7 @@ public class QdsdManagerController {
         if (!searchTerm.isEmpty()) {
             qdsdList = qdsdList.stream()
                     .filter(qdsd -> contains(qdsd.getQdsdId(), searchTerm)
+                            || contains(qdsd.getSerialNumber(), searchTerm)
                             || contains(qdsd.getAssignedUser(), searchTerm)
                             || contains(qdsd.getOrganization(), searchTerm)
                             || contains(qdsd.getPairingStatus(), searchTerm)
@@ -166,6 +196,13 @@ public class QdsdManagerController {
                     .collect(Collectors.toList());
         }
 
+        if (selectedOrganization != null) {
+            qdsdList = qdsdList.stream()
+                    .filter(qdsd -> selectedOrganization.equalsIgnoreCase(
+                            qdsd.getOrganization() == null ? "" : qdsd.getOrganization().trim()))
+                    .collect(Collectors.toList());
+        }
+
         // Last Used date filtering (inclusive)
         if (filterFromDate != null || filterToDate != null) {
             qdsdList = qdsdList.stream()
@@ -191,6 +228,8 @@ public class QdsdManagerController {
         }
 
 
+        qdsdList = sortQdsds(qdsdList, selectedSort);
+
         // Calculate pagination after applying all filters
         int totalRecords = qdsdList.size();
         int totalPages = (totalRecords + pageSize - 1) / pageSize;
@@ -212,6 +251,11 @@ public class QdsdManagerController {
 
         List<QdsdManagerResponse> paginatedList = qdsdList.subList(start, end);
 
+        // Mask subscriber names for display after search/filter/sort so the NEW
+        // list page can still search the full assigned user name.
+        for (QdsdManagerResponse qdsd : paginatedList) {
+            qdsd.setAssignedUser(PiiMasking.name(qdsd.getAssignedUser()));
+        }
 
         // Add data to JSP
         model.addAttribute("qdsdList", paginatedList);
@@ -237,6 +281,10 @@ public class QdsdManagerController {
         model.addAttribute("selectedPairingStatus", selectedPairingStatus);
         model.addAttribute("selectedDownloadStatus", selectedDownloadStatus);
         model.addAttribute("selectedQdsdStatus", selectedQdsdStatus);
+        model.addAttribute("organizationOptions", organizationOptions);
+        model.addAttribute("selectedOrganization", selectedOrganization);
+        model.addAttribute("selectedSort", selectedSort);
+        model.addAttribute("statusCounts", statusCounts);
 
         return "qdsdmanager";
     }
@@ -285,6 +333,30 @@ public class QdsdManagerController {
 
 
     // Derived statuses first, then any raw lifecycle values present in the data
+    private long countStatus(List<QdsdManagerResponse> qdsdList, String status) {
+        return qdsdList.stream()
+                .filter(qdsd -> status.equalsIgnoreCase(qdsd.getQdsdStatus()))
+                .count();
+    }
+
+    private List<QdsdManagerResponse> sortQdsds(List<QdsdManagerResponse> qdsdList, String sort) {
+        Comparator<QdsdManagerResponse> comparator;
+        if ("subscriber".equals(sort)) {
+            comparator = Comparator.comparing(
+                    qdsd -> qdsd.getAssignedUser() == null ? "" : qdsd.getAssignedUser(),
+                    String.CASE_INSENSITIVE_ORDER);
+        } else if ("qdsd".equals(sort)) {
+            comparator = Comparator.comparing(
+                    qdsd -> qdsd.getQdsdId() == null ? "" : qdsd.getQdsdId(),
+                    String.CASE_INSENSITIVE_ORDER);
+        } else {
+            comparator = Comparator.comparing(
+                    QdsdManagerResponse::getLastUsedDate,
+                    Comparator.nullsLast(Comparator.reverseOrder()));
+        }
+        return qdsdList.stream().sorted(comparator).collect(Collectors.toList());
+    }
+
     private List<String> buildQdsdStatusOptions(List<QdsdManagerResponse> qdsdList) {
 
         List<String> options = new ArrayList<>(DERIVED_QDSD_STATUSES);
