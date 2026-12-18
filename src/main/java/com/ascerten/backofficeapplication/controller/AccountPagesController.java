@@ -5,7 +5,6 @@ import com.ascerten.backofficeapplication.enums.SubscriberStatus;
 import com.ascerten.backofficeapplication.repository.LoginAuditRepository;
 import com.ascerten.backofficeapplication.repository.UserRepository;
 import com.ascerten.backofficeapplication.service.LoginAuditService;
-import com.ascerten.backofficeapplication.service.LoginAuditService;
 import com.ascerten.backofficeapplication.service.UserManagementService;
 import com.ascerten.backofficeapplication.util.PiiMasking;
 
@@ -165,8 +164,9 @@ public class AccountPagesController {
     private void fillProfile(Model model, HttpSession session, User user) {
         model.addAttribute("profileName", user.getName());
         model.addAttribute("profileInitials", initials(user.getName()));
-        // Display values are masked; edit form still uses full mobile digits.
+        // Display values are masked; edit form still uses full email / mobile digits.
         model.addAttribute("profileEmail", PiiMasking.email(user.getEmailId()));
+        model.addAttribute("profileEmailFull", user.getEmailId());
         model.addAttribute("profileMobile", PiiMasking.mobile(mobileText(user.getMobileNumber())));
         model.addAttribute("profileMobileDigits", mobileDigits(user.getMobileNumber()));
         model.addAttribute("profileRole", session.getAttribute("loggedInRoleName"));

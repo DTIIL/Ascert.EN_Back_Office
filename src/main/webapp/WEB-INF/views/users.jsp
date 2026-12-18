@@ -4,16 +4,6 @@
 <%@ include file="/WEB-INF/views/common/sessionValidation.jsp" %>
 
 <c:set var="ctx" value="${pageContext.request.contextPath}" />
-<c:set var="countAll" value="0" />
-<c:set var="countActive" value="0" />
-<c:set var="countInactive" value="0" />
-<c:set var="countPending" value="0" />
-<c:forEach var="row" items="${users}">
-    <c:set var="countAll" value="${countAll + 1}" />
-    <c:if test="${row.status == 1}"><c:set var="countActive" value="${countActive + 1}" /></c:if>
-    <c:if test="${row.status == 2}"><c:set var="countInactive" value="${countInactive + 1}" /></c:if>
-    <c:if test="${row.status == 3}"><c:set var="countPending" value="${countPending + 1}" /></c:if>
-</c:forEach>
 
 <!DOCTYPE html>
 <html>
@@ -53,28 +43,38 @@
                 <a class="users-add" href="${ctx}/user?showForm=true">+ Add user</a>
             </header>
 
-            <div class="users-chips" data-chip-filter="#user-grid">
-                <button class="bo-chip is-on" type="button" data-value="">All ${countAll}</button>
-                <button class="bo-chip" type="button" data-value="Active">Active ${countActive}</button>
-                <button class="bo-chip" type="button" data-value="Invited">Invited ${countPending}</button>
-                <button class="bo-chip" type="button" data-value="Suspended">Suspended ${countInactive}</button>
+            <div class="users-chips" id="userChips" data-chip-filter="#user-grid">
+                <button class="bo-chip${empty selectedStatus ? ' is-on' : ''}" type="button" data-value="">All <c:out value="${statusCounts['all']}"/></button>
+                <button class="bo-chip${selectedStatus eq 'Active' ? ' is-on' : ''}" type="button" data-value="Active">Active <c:out value="${statusCounts['Active']}"/></button>
+                <button class="bo-chip${selectedStatus eq 'Invited' ? ' is-on' : ''}" type="button" data-value="Invited">Invited <c:out value="${statusCounts['Invited']}"/></button>
+                <button class="bo-chip${selectedStatus eq 'Suspended' ? ' is-on' : ''}" type="button" data-value="Suspended">Suspended <c:out value="${statusCounts['Suspended']}"/></button>
             </div>
 
             <div class="data-grid" id="user-grid">
-                <div class="toolbar">
+                <form class="toolbar" id="userFilterForm" method="get" action="${ctx}/user">
+                    <input type="hidden" name="status" id="userStatusField" value="<c:out value='${selectedStatus}'/>">
+                    <input type="hidden" name="size" value="<c:out value='${pageSize}'/>">
                     <input class="custom-input"
                            type="search"
                            id="userSearch"
+                           name="search"
+                           value="<c:out value='${searchTerm}'/>"
                            placeholder="Search name, email or mobile"
-                           aria-label="Search users">
-                    <select id="roleFilter" aria-label="Role">
+                           aria-label="Search users"
+                           autocomplete="off">
+                    <select id="roleFilter" name="role" aria-label="Role">
                         <option value="">Role</option>
+                        <c:forEach var="option" items="${roleOptions}">
+                            <option value="<c:out value='${option}'/>" ${selectedRole eq option ? 'selected' : ''}>
+                                <c:out value="${option}"/>
+                            </option>
+                        </c:forEach>
                     </select>
-                    <select id="userSort" aria-label="Sort">
-                        <option value="name">Sort: Name</option>
-                        <option value="role">Sort: Role</option>
+                    <select id="userSort" name="sort" aria-label="Sort">
+                        <option value="name" ${selectedSort eq 'name' ? 'selected' : ''}>Sort: Name</option>
+                        <option value="role" ${selectedSort eq 'role' ? 'selected' : ''}>Sort: Role</option>
                     </select>
-                </div>
+                </form>
 
                 <table class="data-table" id="usersTable">
                     <thead>
@@ -111,7 +111,7 @@
                                 data-filter="${statusLabel}"
                                 data-role="<c:out value='${assignedRole.userRole}'/>"
                                 data-user-id="${user.id}"
-                                data-search="<c:out value='${user.emailId} ${user.mobileNumber}'/>">
+                                data-search="<c:out value='${user.name} ${user.emailId} ${user.mobileNumber}'/>">
                                 <td>
                                     <div class="cell-title"><c:out value="${user.name}" default="—"/></div>
                                     <div class="cell-sub"><c:out value="${empty user.emailId ? '—' : pii.email(user.emailId)}"/></div>
@@ -124,7 +124,15 @@
                                 <td>
                                     <span class="qdsd-pill is-${statusTone}"><i></i><c:out value="${statusLabel}"/></span>
                                 </td>
-                                <td><c:out value="${user.status == 3 ? 'Never' : '—'}"/></td>
+                                <td>
+                                    <c:choose>
+                                        <c:when test="${not empty lastLoginByUserId[user.id]}">
+                                            <c:out value="${lastLoginByUserId[user.id]}"/>
+                                        </c:when>
+                                        <c:when test="${user.status == 3}">Never</c:when>
+                                        <c:otherwise>—</c:otherwise>
+                                    </c:choose>
+                                </td>
                                 <td data-search-ignore>
                                     <div class="row-menu" data-row-menu>
                                         <button class="row-menu-toggle"
@@ -160,28 +168,41 @@
                         </c:forEach>
                         <c:if test="${empty users}">
                             <tr>
-                                <td colspan="6" class="users-empty">No users found.</td>
+                                <td colspan="6" class="users-empty">
+                                    <c:choose>
+                                        <c:when test="${not empty searchTerm or not empty selectedStatus or not empty selectedRole}">
+                                            No users match the current search or filters.
+                                        </c:when>
+                                        <c:otherwise>No users found.</c:otherwise>
+                                    </c:choose>
+                                </td>
                             </tr>
                         </c:if>
-                        <tr class="grid-empty" hidden>
-                            <td colspan="6">No users match the current search or filters.</td>
-                        </tr>
                     </tbody>
                 </table>
 
+                <c:if test="${totalRecords > 0}">
+                <c:set var="pagerPages" value="${totalPages > 0 ? totalPages : 1}"/>
+                <c:set var="rangeStart" value="${(currentPage - 1) * pageSize + 1}"/>
+                <c:set var="rangeEnd" value="${currentPage * pageSize > totalRecords ? totalRecords : currentPage * pageSize}"/>
                 <div class="grid-pager users-pagination">
                     <div class="pagination-left">
                         <label class="pager-size" for="pageSize">Rows
                             <select id="pageSize" class="grid-page-size">
-                                <option value="10" selected>10</option>
-                                <option value="25">25</option>
-                                <option value="50">50</option>
+                                <c:forEach var="sizeOption" items="${pageSizeOptions}">
+                                    <option value="${sizeOption}" ${sizeOption == pageSize ? 'selected' : ''}>${sizeOption}</option>
+                                </c:forEach>
                             </select>
                         </label>
-                        <span class="grid-pager-info" id="recordInfo">Showing 0 of 0 records</span>
+                        <span class="grid-pager-info" id="recordInfo">
+                            Showing <c:out value="${rangeStart}"/>–<c:out value="${rangeEnd}"/> of <c:out value="${totalRecords}"/> records
+                        </span>
                     </div>
-                    <nav class="page-nav" id="pageNav" aria-label="Pagination"></nav>
+                    <nav class="page-nav" id="pageNav" aria-label="Pagination"
+                         data-current="${currentPage}"
+                         data-total="${pagerPages}"></nav>
                 </div>
+                </c:if>
             </div>
         </section>
 
@@ -371,6 +392,7 @@
     </main>
 </section>
 
+<script src="${ctx}/js/ui-persist.js"></script>
 <script src="${ctx}/js/table-pager.js"></script>
 <script>
     function toggleUserMenu() {
@@ -394,95 +416,199 @@
         }
     });
 
-    const tableBody = document.getElementById("usersTableBody");
+    const filterForm = document.getElementById("userFilterForm");
     const searchInput = document.getElementById("userSearch");
-    const pageSizeSelect = document.getElementById("pageSize");
-    const recordInfo = document.getElementById("recordInfo");
-    const pageNav = document.getElementById("pageNav");
-    const emptyRow = tableBody.querySelector(".grid-empty");
-    const allRows = Array.from(tableBody.querySelectorAll("tr.data-row"));
-    const chips = document.querySelectorAll("[data-chip-filter] .bo-chip");
+    const statusField = document.getElementById("userStatusField");
+    let searchTimer = null;
+    let searchRequestId = 0;
+    let lastSearchedValue = searchInput ? searchInput.value : "";
 
-    let currentPage = 1;
-    let statusFilter = "";
-
-    function getFilteredRows() {
-        const searchValue = searchInput.value.trim().toLowerCase();
-        return allRows.filter(function(row) {
-            const roleFilter = document.getElementById("roleFilter");
-            const matchesStatus = statusFilter === "" || row.dataset.filter === statusFilter;
-            const matchesRole = !roleFilter || roleFilter.value === "" || (row.dataset.role || "") === roleFilter.value;
-            const searchText = (Array.from(row.cells)
-                .filter(function(cell) { return !cell.hasAttribute("data-search-ignore"); })
-                .map(function(cell) { return cell.innerText; })
-                .join(" ") + " " + (row.dataset.search || ""))
-                .toLowerCase();
-            const matchesSearch = searchText.includes(searchValue);
-            return matchesStatus && matchesRole && matchesSearch;
-        });
-    }
-
-    function renderUsers() {
-        const sort = document.getElementById("userSort");
-        const filteredRows = getFilteredRows().sort(function(a, b) {
-            const key = sort && sort.value === "role" ? "role" : "name";
-            const left = key === "role" ? (a.dataset.role || "") : a.innerText;
-            const right = key === "role" ? (b.dataset.role || "") : b.innerText;
-            return left.localeCompare(right);
-        });
-        const pageSize = Number(pageSizeSelect.value);
-        const totalRecords = filteredRows.length;
-        const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize) || 1);
-
-        currentPage = Math.min(Math.max(currentPage, 1), totalPages);
-
-        const startIndex = (currentPage - 1) * pageSize;
-        const endIndex = Math.min(startIndex + pageSize, totalRecords);
-
-        allRows.forEach(function(row) {
-            row.hidden = true;
-        });
-
-        filteredRows.slice(startIndex, endIndex).forEach(function(row) {
-            row.hidden = false;
-        });
-
-        if (emptyRow) {
-            emptyRow.hidden = totalRecords !== 0 || allRows.length === 0;
+    function buildUserUrl(overrides) {
+        const action = filterForm.getAttribute("action") || window.location.pathname;
+        const url = new URL(action, window.location.origin);
+        const params = new URLSearchParams(new FormData(filterForm));
+        if (overrides) {
+            Object.keys(overrides).forEach(function(key) {
+                const value = overrides[key];
+                if (value === null || value === undefined || value === "") {
+                    params.delete(key);
+                } else {
+                    params.set(key, String(value));
+                }
+            });
         }
+        url.search = params.toString();
+        return url;
+    }
 
-        recordInfo.textContent = window.TablePager.showing(
-            totalRecords === 0 ? 0 : startIndex + 1,
-            endIndex,
-            totalRecords
+    function bindRowMenus() {
+        document.querySelectorAll("[data-row-menu]").forEach(function(menu) {
+            const toggle = menu.querySelector("[data-row-menu-toggle]");
+            const panel = menu.querySelector("[data-row-menu-panel]");
+            if (!toggle || !panel) {
+                return;
+            }
+            toggle.onclick = function(event) {
+                event.stopPropagation();
+                const willOpen = panel.hidden;
+                document.querySelectorAll("[data-row-menu-panel]").forEach(function(other) {
+                    other.hidden = true;
+                });
+                document.querySelectorAll("[data-row-menu-toggle]").forEach(function(other) {
+                    other.setAttribute("aria-expanded", "false");
+                });
+                panel.hidden = !willOpen;
+                toggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+            };
+        });
+    }
+
+    function bindRowClicks() {
+        document.querySelectorAll("tr[data-href]").forEach(function(row) {
+            row.onclick = function(event) {
+                if (event.target.closest("a, button, form, .row-menu")) {
+                    return;
+                }
+                window.location.href = row.dataset.href;
+            };
+        });
+    }
+
+    function bindPageSize() {
+        const pageSizeSelect = document.getElementById("pageSize");
+        if (!pageSizeSelect) {
+            return;
+        }
+        pageSizeSelect.onchange = function() {
+            const sizeField = filterForm.querySelector('input[name="size"]');
+            if (sizeField) {
+                sizeField.value = this.value;
+            }
+            window.location.href = buildUserUrl({ size: this.value, page: "1" }).toString();
+        };
+    }
+
+    function bindPager() {
+        const pageNav = document.getElementById("pageNav");
+        if (!pageNav || !window.TablePager) {
+            return;
+        }
+        window.TablePager.render(
+            pageNav,
+            Number(pageNav.dataset.current) || 1,
+            Number(pageNav.dataset.total) || 1,
+            function (page) {
+                window.location.href = buildUserUrl({ page: String(page) }).toString();
+            }
         );
-        window.TablePager.render(pageNav, currentPage, totalRecords === 0 ? 1 : totalPages, function (page) {
-            currentPage = page;
-            renderUsers();
+    }
+
+    function restoreSearchFocus() {
+        if (!searchInput) {
+            return;
+        }
+        searchInput.focus();
+        try {
+            const end = searchInput.value.length;
+            searchInput.setSelectionRange(end, end);
+        } catch (e) {
+            // ignore
+        }
+    }
+
+    function refreshUserResults(searchValue) {
+        const requestId = ++searchRequestId;
+        const url = buildUserUrl({
+            search: searchValue == null ? "" : searchValue,
+            page: "1"
+        });
+        return fetch(url.toString(), {
+            credentials: "same-origin",
+            headers: {
+                "X-Requested-With": "XMLHttpRequest",
+                "Accept": "text/html"
+            }
+        }).then(function(response) {
+            if (requestId !== searchRequestId) {
+                return null;
+            }
+            if (response.redirected && /\/login(\?|$)/i.test(response.url)) {
+                window.location.href = response.url;
+                return null;
+            }
+            if (!response.ok) {
+                throw new Error("User search failed");
+            }
+            return response.text();
+        }).then(function(html) {
+            if (html == null || requestId !== searchRequestId) {
+                return;
+            }
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            const newChips = doc.querySelector("#userChips");
+            const currentChips = document.querySelector("#userChips");
+            if (newChips && currentChips) {
+                currentChips.replaceWith(newChips);
+                bindChips();
+            }
+            const newGrid = doc.querySelector("#user-grid");
+            const currentGrid = document.querySelector("#user-grid");
+            if (!newGrid || !currentGrid) {
+                window.location.href = url.toString();
+                return;
+            }
+            // Keep the live search input; only replace table + pager.
+            const newTable = newGrid.querySelector("#usersTable");
+            const currentTable = currentGrid.querySelector("#usersTable");
+            if (newTable && currentTable) {
+                currentTable.replaceWith(newTable);
+            }
+            const newPager = newGrid.querySelector(".grid-pager");
+            const currentPager = currentGrid.querySelector(".grid-pager");
+            if (newPager && currentPager) {
+                currentPager.replaceWith(newPager);
+            } else if (newPager && !currentPager) {
+                currentGrid.appendChild(newPager);
+            } else if (!newPager && currentPager) {
+                currentPager.remove();
+            }
+            lastSearchedValue = searchValue == null ? "" : searchValue;
+            history.replaceState(null, "", url.pathname + url.search);
+            bindRowMenus();
+            bindRowClicks();
+            bindPageSize();
+            bindPager();
+            restoreSearchFocus();
+        }).catch(function() {
+            if (requestId === searchRequestId) {
+                filterForm.submit();
+            }
         });
     }
 
-    const roleFilter = document.getElementById("roleFilter");
-    if (roleFilter) {
-        const names = new Set(allRows.map(function(row) { return row.dataset.role || ""; }).filter(Boolean));
-        Array.from(names).sort().forEach(function(name) {
-            const option = document.createElement("option");
-            option.value = name;
-            option.textContent = name;
-            roleFilter.appendChild(option);
-        });
-        roleFilter.addEventListener("change", function() {
-            currentPage = 1;
-            renderUsers();
-        });
-    }
-    const userSort = document.getElementById("userSort");
-    if (userSort) {
-        userSort.addEventListener("change", function() {
-            currentPage = 1;
-            renderUsers();
+    function bindChips() {
+        document.querySelectorAll("#userChips .bo-chip").forEach(function(chip) {
+            chip.onclick = function() {
+                if (statusField) {
+                    statusField.value = chip.dataset.value || "";
+                }
+                if (window.UiPersist) {
+                    window.UiPersist.set("status", statusField ? statusField.value : null);
+                }
+                window.location.href = buildUserUrl({
+                    status: statusField ? statusField.value : "",
+                    page: "1"
+                }).toString();
+            };
         });
     }
+
+    bindChips();
+    bindRowMenus();
+    bindRowClicks();
+    bindPageSize();
+    bindPager();
+
     document.querySelectorAll(".users-role input").forEach(function(radio) {
         radio.addEventListener("change", function() {
             const roleSelect = document.getElementById("role");
@@ -490,52 +616,37 @@
         });
     });
 
-    searchInput.addEventListener("input", function() {
-        currentPage = 1;
-        renderUsers();
-    });
-
-    pageSizeSelect.addEventListener("change", function() {
-        currentPage = 1;
-        renderUsers();
-    });
-
-    chips.forEach(function(chip) {
-        chip.addEventListener("click", function() {
-            chips.forEach(function(other) {
-                other.classList.toggle("is-on", other === chip);
-            });
-            statusFilter = chip.dataset.value || "";
-            currentPage = 1;
-            renderUsers();
+    const roleFilter = document.getElementById("roleFilter");
+    if (roleFilter) {
+        roleFilter.addEventListener("change", function() {
+            window.location.href = buildUserUrl({ role: roleFilter.value, page: "1" }).toString();
         });
-    });
-
-    document.querySelectorAll("tr[data-href]").forEach(function(row) {
-        row.addEventListener("click", function(event) {
-            if (event.target.closest("a, button, form, .row-menu")) {
-                return;
+    }
+    const userSort = document.getElementById("userSort");
+    if (userSort) {
+        userSort.addEventListener("change", function() {
+            window.location.href = buildUserUrl({ sort: userSort.value, page: "1" }).toString();
+        });
+    }
+    if (searchInput) {
+        searchInput.addEventListener("input", function() {
+            window.clearTimeout(searchTimer);
+            searchTimer = window.setTimeout(function() {
+                const nextValue = searchInput.value;
+                if (nextValue === lastSearchedValue) {
+                    return;
+                }
+                refreshUserResults(nextValue);
+            }, 350);
+        });
+        searchInput.addEventListener("keydown", function(event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                window.clearTimeout(searchTimer);
+                refreshUserResults(searchInput.value);
             }
-            window.location.href = row.dataset.href;
         });
-    });
-
-    document.querySelectorAll("[data-row-menu]").forEach(function(menu) {
-        const toggle = menu.querySelector("[data-row-menu-toggle]");
-        const panel = menu.querySelector("[data-row-menu-panel]");
-        toggle.addEventListener("click", function(event) {
-            event.stopPropagation();
-            const willOpen = panel.hidden;
-            document.querySelectorAll("[data-row-menu-panel]").forEach(function(other) {
-                other.hidden = true;
-            });
-            document.querySelectorAll("[data-row-menu-toggle]").forEach(function(other) {
-                other.setAttribute("aria-expanded", "false");
-            });
-            panel.hidden = !willOpen;
-            toggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
-        });
-    });
+    }
 
     document.addEventListener("click", function(event) {
         if (event.target.closest("[data-row-menu]")) {
@@ -649,7 +760,6 @@
         });
     }
 
-    renderUsers();
 </script>
 
 </body>

@@ -14,7 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -53,6 +58,11 @@ public class LoginAuditService {
     private static final Duration SESSION_LIFETIME = Duration.ofHours(1);
 
     private static final int SESSION_ID_MAX_LENGTH = 128;
+
+    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+
+    private static final DateTimeFormatter LAST_LOGIN =
+            DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", Locale.ENGLISH);
 
     private static final Set<String> AUTH_METHODS = Set.of(
             AUTH_PASSWORD,
@@ -205,6 +215,38 @@ public class LoginAuditService {
                 .stream()
                 .filter(row -> row.getSessionExpiresAt() == null || row.getSessionExpiresAt().isAfter(now))
                 .toList();
+    }
+
+    /** Formatted latest successful login per user for the Users list. */
+    public Map<Long, String> latestSuccessLoginLabels() {
+        Map<Long, String> labels = new HashMap<>();
+        for (Object[] row : loginAuditRepository.findLatestSuccessLoginByUser(RESULT_SUCCESS)) {
+            if (row == null || row.length < 2 || !(row[0] instanceof Number userId)) {
+                continue;
+            }
+            OffsetDateTime loginAt = toOffsetDateTime(row[1]);
+            if (loginAt == null) {
+                continue;
+            }
+            labels.put(
+                    userId.longValue(),
+                    LAST_LOGIN.format(loginAt.atZoneSameInstant(INDIA))
+            );
+        }
+        return labels;
+    }
+
+    private static OffsetDateTime toOffsetDateTime(Object value) {
+        if (value instanceof OffsetDateTime offsetDateTime) {
+            return offsetDateTime;
+        }
+        if (value instanceof java.sql.Timestamp timestamp) {
+            return timestamp.toInstant().atZone(INDIA).toOffsetDateTime();
+        }
+        if (value instanceof java.time.Instant instant) {
+            return OffsetDateTime.ofInstant(instant, INDIA);
+        }
+        return null;
     }
 
     @Transactional

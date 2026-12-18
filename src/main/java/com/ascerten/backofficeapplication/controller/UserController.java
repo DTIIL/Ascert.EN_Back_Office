@@ -93,7 +93,6 @@ public class UserController {
             log.error("Authenticated logout has no loginAuditId. No login_audit row was updated.");
         }
 
-        // Clear Spring Security authentication and invalidate session
         new SecurityContextLogoutHandler().logout(
                 request,
                 response,
@@ -110,7 +109,6 @@ public class UserController {
         return "access-denied";
     }
 
-    // Check whether the user's session is valid
     private boolean isValidSession(HttpSession session) {
 
         if (session == null) {
@@ -130,7 +128,6 @@ public class UserController {
         long elapsedTime =
                 System.currentTimeMillis() - (Long) loginTime;
 
-        // Fixed expiry: one hour from login
         if (elapsedTime >= SESSION_TIMEOUT) {
             session.invalidate();
             return false;

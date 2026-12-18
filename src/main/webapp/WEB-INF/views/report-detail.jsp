@@ -1,4 +1,4 @@
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+﻿<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 
@@ -90,14 +90,14 @@
                     <c:choose>
                         <c:when test="${reportViewer}">
                             <p class="report-view-only">View only · export not available</p>
-                            <strong id="totalRecords" hidden><c:out value="${reportRows.size()}"/></strong>
+                            <strong id="totalRecords" hidden><c:out value="${totalRecords}"/></strong>
                         </c:when>
                         <c:otherwise>
                             <button type="button" class="report-export" id="reportExport">
                                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7M5.2 7.2 8 10l2.8-2.8M3.5 13h9"/></svg>
                                 Export Excel
                             </button>
-                            <strong id="totalRecords" hidden><c:out value="${reportRows.size()}"/></strong>
+                            <strong id="totalRecords" hidden><c:out value="${totalRecords}"/></strong>
                         </c:otherwise>
                     </c:choose>
                 </header>
@@ -105,25 +105,6 @@
                 <div class="report-snack" id="reportSnack" hidden role="status"></div>
 
                 <c:if test="${reportType == 'download'}">
-                    <c:set var="dscAttempts" value="${0}"/>
-                    <c:set var="dscOk" value="${0}"/>
-                    <c:set var="dscFail" value="${0}"/>
-                    <c:set var="dscWait" value="${0}"/>
-                    <c:forEach var="statRow" items="${reportRows}">
-                        <c:set var="dscAttempts" value="${dscAttempts + 1}"/>
-                        <c:set var="statStatus" value="${empty statRow.status ? '' : fn:toLowerCase(statRow.status)}"/>
-                        <c:choose>
-                            <c:when test="${fn:contains(statStatus, 'fail')}">
-                                <c:set var="dscFail" value="${dscFail + 1}"/>
-                            </c:when>
-                            <c:when test="${fn:contains(statStatus, 'download')}">
-                                <c:set var="dscOk" value="${dscOk + 1}"/>
-                            </c:when>
-                            <c:otherwise>
-                                <c:set var="dscWait" value="${dscWait + 1}"/>
-                            </c:otherwise>
-                        </c:choose>
-                    </c:forEach>
                     <div class="report-stats">
                         <article><span>Attempts</span><strong><c:out value="${dscAttempts}"/></strong><small>Records in this report</small></article>
                         <article><span>Succeeded</span><strong><c:out value="${dscOk}"/></strong><small>Downloaded</small></article>
@@ -133,28 +114,11 @@
                 </c:if>
 
                 <c:if test="${reportType == 'failure'}">
-                    <c:set var="failProv" value="${0}"/>
-                    <c:set var="failDsc" value="${0}"/>
-                    <c:set var="failSign" value="${0}"/>
-                    <c:forEach var="statRow" items="${reportRows}">
-                        <c:set var="statAction" value="${empty statRow.actionName ? '' : fn:toLowerCase(statRow.actionName)}"/>
-                        <c:choose>
-                            <c:when test="${fn:contains(statAction, 'sign')}">
-                                <c:set var="failSign" value="${failSign + 1}"/>
-                            </c:when>
-                            <c:when test="${fn:contains(statAction, 'download') or fn:contains(statAction, 'dsc')}">
-                                <c:set var="failDsc" value="${failDsc + 1}"/>
-                            </c:when>
-                            <c:otherwise>
-                                <c:set var="failProv" value="${failProv + 1}"/>
-                            </c:otherwise>
-                        </c:choose>
-                    </c:forEach>
                     <div class="report-tabs" role="tablist">
-                        <button type="button" data-fail-tab="" class="is-on">All <span><c:out value="${failProv + failDsc + failSign}"/></span></button>
-                        <button type="button" data-fail-tab="provisioning">Provisioning <span><c:out value="${failProv}"/></span></button>
-                        <button type="button" data-fail-tab="dsc">DSC downloads <span><c:out value="${failDsc}"/></span></button>
-                        <button type="button" data-fail-tab="signing">Signing <span><c:out value="${failSign}"/></span></button>
+                        <button type="button" data-fail-tab="" class="${empty selectedFailTab ? 'is-on' : ''}">All <span><c:out value="${failAll}"/></span></button>
+                        <button type="button" data-fail-tab="provisioning" class="${selectedFailTab eq 'provisioning' ? 'is-on' : ''}">Provisioning <span><c:out value="${failProv}"/></span></button>
+                        <button type="button" data-fail-tab="dsc" class="${selectedFailTab eq 'dsc' ? 'is-on' : ''}">DSC downloads <span><c:out value="${failDsc}"/></span></button>
+                        <button type="button" data-fail-tab="signing" class="${selectedFailTab eq 'signing' ? 'is-on' : ''}">Signing <span><c:out value="${failSign}"/></span></button>
                     </div>
                 </c:if>
 
@@ -169,147 +133,149 @@
                 <c:if test="${reportType == 'audit'}"><c:set var="searchPlaceholder" value="Search actor, action or target"/></c:if>
                 <c:if test="${reportType == 'failure'}"><c:set var="searchPlaceholder" value="Search serial number, failure type or details"/></c:if>
 
-                <div class="report-toolbar">
+                <form class="report-toolbar" id="reportFilterForm" method="get"
+                      action="${pageContext.request.requestURI}">
+                    <input type="hidden" name="size" value="<c:out value='${pageSize}'/>">
+                    <input type="hidden" name="failTab" id="failTabField" value="<c:out value='${selectedFailTab}'/>">
 
                     <label class="report-search-field">
                         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="M10.2 10.2 13 13"/></svg>
                         <input type="search"
                                id="reportSearch"
+                               name="search"
                                class="report-search"
+                               value="<c:out value='${searchTerm}'/>"
                                placeholder="${searchPlaceholder}"
-                               aria-label="${searchPlaceholder}">
+                               aria-label="${searchPlaceholder}"
+                               autocomplete="off"
+                               <c:if test="${not empty searchTerm}">autofocus</c:if>>
                     </label>
 
-                    <c:if test="${reportType == 'usage'}">
-                        <select id="facetFilter" class="report-pill" data-empty="Subscriber" aria-label="Subscriber">
-                            <option value="">Subscriber</option>
-                        </select>
-                    </c:if>
-                    <c:if test="${reportType == 'files'}">
-                        <select id="facetFilter" class="report-pill" data-empty="File type" aria-label="File type">
-                            <option value="">File type</option>
-                        </select>
-                        <select id="stageFilter" class="report-pill" data-empty="Factory" aria-label="Factory">
-                            <option value="">Factory</option>
-                        </select>
-                    </c:if>
-                    <c:if test="${reportType == 'device' or reportType == 'provisioning' or reportType == 'failure'}">
-                        <select id="facetFilter" class="report-pill" data-empty="Factory" aria-label="Factory">
-                            <option value="">Factory</option>
-                        </select>
-                    </c:if>
-                    <c:if test="${reportType == 'users'}">
-                        <select id="facetFilter" class="report-pill" data-empty="Role" aria-label="Role">
-                            <option value="">Role</option>
-                        </select>
-                    </c:if>
-                    <c:if test="${reportType == 'audit'}">
-                        <select id="facetFilter" class="report-pill" data-empty="Actor" aria-label="Actor">
-                            <option value="">Actor</option>
+                    <c:if test="${reportType == 'usage' or reportType == 'files' or reportType == 'device' or reportType == 'provisioning' or reportType == 'failure' or reportType == 'users' or reportType == 'audit' or reportType == 'download' or reportType == 'signing'}">
+                        <c:set var="facetLabel" value="Filter"/>
+                        <c:if test="${reportType == 'usage' or reportType == 'signing'}"><c:set var="facetLabel" value="Subscriber"/></c:if>
+                        <c:if test="${reportType == 'files'}"><c:set var="facetLabel" value="File type"/></c:if>
+                        <c:if test="${reportType == 'device' or reportType == 'provisioning' or reportType == 'failure'}"><c:set var="facetLabel" value="Factory"/></c:if>
+                        <c:if test="${reportType == 'users'}"><c:set var="facetLabel" value="Role"/></c:if>
+                        <c:if test="${reportType == 'audit'}"><c:set var="facetLabel" value="Actor"/></c:if>
+                        <c:if test="${reportType == 'download'}"><c:set var="facetLabel" value="Certification Authority"/></c:if>
+                        <select id="facetFilter" name="facet" class="report-pill" aria-label="${facetLabel}">
+                            <option value=""><c:out value="${facetLabel}"/></option>
+                            <c:forEach var="option" items="${facetOptions}">
+                                <option value="<c:out value='${option}'/>" ${fn:toLowerCase(selectedFacet) eq fn:toLowerCase(option) ? 'selected' : ''}>
+                                    <c:out value="${option}"/>
+                                </option>
+                            </c:forEach>
                         </select>
                     </c:if>
 
-                    <c:if test="${reportType == 'provisioning'}">
-                        <select id="statusFilter" class="report-pill" aria-label="Status">
-                            <option value="">Status</option>
-                            <option value="not paired">Not Paired</option>
-                            <option value="paired">Paired</option>
-                            <option value="suspended">Suspended</option>
-                            <option value="lost">Lost</option>
-                        </select>
-                    </c:if>
-                    <c:if test="${reportType == 'users'}">
-                        <select id="statusFilter" class="report-pill" aria-label="Status">
-                            <option value="">Status</option>
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                            <option value="pending">Pending</option>
-                        </select>
-                    </c:if>
-                    <c:if test="${reportType == 'device'}">
-                        <select id="statusFilter" class="report-pill" aria-label="State">
-                            <option value="">State</option>
-                            <option value="active">Active</option>
-                            <option value="revoked">Revoked</option>
-                        </select>
-                    </c:if>
-                    <c:if test="${reportType == 'usage'}">
-                        <select id="statusFilter" class="report-pill" data-empty="Status" data-from="status" aria-label="Status">
-                            <option value="">Status</option>
-                        </select>
-                    </c:if>
-                    <c:if test="${reportType == 'download'}">
-                        <select id="statusFilter" class="report-pill" aria-label="Status">
-                            <option value="">Status</option>
-                            <option value="downloaded">Downloaded</option>
-                            <option value="download failed">Download Failed</option>
-                        </select>
-                        <select id="facetFilter" class="report-pill" data-empty="Certification Authority" aria-label="Certification Authority">
-                            <option value="">Certification Authority</option>
-                        </select>
-                    </c:if>
-                    <c:if test="${reportType == 'signing'}">
-                        <select id="statusFilter" class="report-pill" aria-label="Status">
-                            <option value="">Status</option>
-                            <c:forEach var="statusEntry" items="${signingStatusLabels}">
-                                <option value="${fn:toLowerCase(statusEntry.value)}"><c:out value="${statusEntry.value}"/></option>
+                    <c:if test="${reportType == 'files' or reportType == 'failure'}">
+                        <c:set var="stageLabel" value="${reportType == 'failure' ? 'Failure type' : 'Factory'}"/>
+                        <select id="stageFilter" name="stage" class="report-pill" aria-label="${stageLabel}">
+                            <option value=""><c:out value="${stageLabel}"/></option>
+                            <c:forEach var="option" items="${stageOptions}">
+                                <option value="<c:out value='${option}'/>" ${fn:toLowerCase(selectedStage) eq fn:toLowerCase(option) ? 'selected' : ''}>
+                                    <c:out value="${option}"/>
+                                </option>
                             </c:forEach>
                         </select>
-                        <select id="facetFilter" class="report-pill" data-empty="Subscriber" aria-label="Subscriber">
-                            <option value="">Subscriber</option>
+                    </c:if>
+
+                    <c:if test="${reportType == 'provisioning' or reportType == 'users' or reportType == 'device' or reportType == 'usage' or reportType == 'download' or reportType == 'signing'}">
+                        <select id="statusFilter" name="status" class="report-pill" aria-label="Status">
+                            <option value="">Status</option>
+                            <c:choose>
+                                <c:when test="${reportType == 'provisioning'}">
+                                    <option value="Not Paired" ${fn:toLowerCase(selectedStatus) eq 'not paired' ? 'selected' : ''}>Not Paired</option>
+                                    <option value="Paired" ${fn:toLowerCase(selectedStatus) eq 'paired' ? 'selected' : ''}>Paired</option>
+                                    <option value="Suspended" ${fn:toLowerCase(selectedStatus) eq 'suspended' ? 'selected' : ''}>Suspended</option>
+                                    <option value="Lost" ${fn:toLowerCase(selectedStatus) eq 'lost' ? 'selected' : ''}>Lost</option>
+                                </c:when>
+                                <c:when test="${reportType == 'users'}">
+                                    <option value="Active" ${fn:toLowerCase(selectedStatus) eq 'active' ? 'selected' : ''}>Active</option>
+                                    <option value="Inactive" ${fn:toLowerCase(selectedStatus) eq 'inactive' ? 'selected' : ''}>Inactive</option>
+                                    <option value="Pending" ${fn:toLowerCase(selectedStatus) eq 'pending' ? 'selected' : ''}>Pending</option>
+                                </c:when>
+                                <c:when test="${reportType == 'device'}">
+                                    <option value="Active" ${fn:toLowerCase(selectedStatus) eq 'active' ? 'selected' : ''}>Active</option>
+                                    <option value="Revoked" ${fn:toLowerCase(selectedStatus) eq 'revoked' ? 'selected' : ''}>Revoked</option>
+                                </c:when>
+                                <c:when test="${reportType == 'download'}">
+                                    <option value="Downloaded" ${fn:toLowerCase(selectedStatus) eq 'downloaded' ? 'selected' : ''}>Downloaded</option>
+                                    <option value="Download Failed" ${fn:toLowerCase(selectedStatus) eq 'download failed' ? 'selected' : ''}>Download Failed</option>
+                                </c:when>
+                                <c:when test="${reportType == 'signing'}">
+                                    <c:forEach var="statusEntry" items="${signingStatusLabels}">
+                                        <option value="<c:out value='${statusEntry.value}'/>" ${fn:toLowerCase(selectedStatus) eq fn:toLowerCase(statusEntry.value) ? 'selected' : ''}>
+                                            <c:out value="${statusEntry.value}"/>
+                                        </option>
+                                    </c:forEach>
+                                </c:when>
+                                <c:otherwise>
+                                    <c:forEach var="option" items="${statusOptions}">
+                                        <option value="<c:out value='${option}'/>" ${fn:toLowerCase(selectedStatus) eq fn:toLowerCase(option) ? 'selected' : ''}>
+                                            <c:out value="${option}"/>
+                                        </option>
+                                    </c:forEach>
+                                </c:otherwise>
+                            </c:choose>
                         </select>
                     </c:if>
+
                     <c:if test="${reportType == 'audit'}">
-                        <select id="actionFilter" class="report-pill" data-empty="Action" aria-label="Action">
+                        <select id="actionFilter" name="action" class="report-pill" aria-label="Action">
                             <option value="">Action</option>
-                        </select>
-                    </c:if>
-                    <c:if test="${reportType == 'failure'}">
-                        <select id="stageFilter" class="report-pill" data-empty="Failure type" aria-label="Failure type">
-                            <option value="">Failure type</option>
+                            <c:forEach var="option" items="${actionOptions}">
+                                <option value="<c:out value='${option}'/>" ${fn:toLowerCase(selectedAction) eq fn:toLowerCase(option) ? 'selected' : ''}>
+                                    <c:out value="${option}"/>
+                                </option>
+                            </c:forEach>
                         </select>
                     </c:if>
 
                     <c:if test="${reportType != 'device' and reportType != 'users'}">
                         <div class="report-range">
                             <span id="rangeLabel">Date range</span>
-                            <input type="date" id="fromDate" aria-label="From date">
-                            <input type="date" id="toDate" aria-label="To date">
-                            <button type="button" id="clearDates" aria-label="Clear dates" hidden>×</button>
+                            <input type="date" id="fromDate" name="fromDate" value="<c:out value='${fromDate}'/>" aria-label="From date">
+                            <input type="date" id="toDate" name="toDate" value="<c:out value='${toDate}'/>" aria-label="To date">
+                            <button type="button" id="clearDates" aria-label="Clear dates" ${empty fromDate and empty toDate ? 'hidden' : ''}>×</button>
                         </div>
                     </c:if>
 
-                    <select id="reportSort" class="report-pill" aria-label="Sort">
+                    <select id="reportSort" name="sort" class="report-pill" aria-label="Sort">
+                        <c:if test="${fn:startsWith(selectedSort, 'col:')}">
+                            <option value="<c:out value='${selectedSort}'/>" selected>Sort: Column</option>
+                        </c:if>
                         <c:choose>
                             <c:when test="${reportType == 'usage'}">
-                                <option value="date-desc">Sort: Operations</option>
+                                <option value="date-desc" ${selectedSort eq 'date-desc' ? 'selected' : ''}>Sort: Operations</option>
                             </c:when>
                             <c:when test="${reportType == 'device'}">
-                                <option value="date-desc">Sort: Created</option>
+                                <option value="date-desc" ${selectedSort eq 'date-desc' ? 'selected' : ''}>Sort: Created</option>
                             </c:when>
                             <c:when test="${reportType == 'provisioning'}">
-                                <option value="date-desc">Sort: Last updated</option>
+                                <option value="date-desc" ${selectedSort eq 'date-desc' ? 'selected' : ''}>Sort: Last updated</option>
                             </c:when>
                             <c:when test="${reportType == 'users'}">
-                                <option value="name-asc">Sort: Name</option>
+                                <option value="name-asc" ${selectedSort eq 'name-asc' ? 'selected' : ''}>Sort: Name</option>
                             </c:when>
                             <c:otherwise>
-                                <option value="date-desc">Sort: Newest</option>
+                                <option value="date-desc" ${selectedSort eq 'date-desc' ? 'selected' : ''}>Sort: Newest</option>
                             </c:otherwise>
                         </c:choose>
-                        <option value="">Sort: Original</option>
+                        <option value="" ${empty selectedSort ? 'selected' : ''}>Sort: Original</option>
                     </select>
 
-                </div>
+                </form>
 
-                <p id="dateRangeError" class="date-range-error" role="alert" hidden>
-                    From Date cannot be later than To Date.
+                <p id="dateRangeError" class="date-range-error" role="alert" ${empty dateError ? 'hidden' : ''}>
+                    <c:out value="${empty dateError ? 'From Date cannot be later than To Date.' : dateError}"/>
                 </p>
 
                 <!-- Report Table -->
                 <div class="report-table-wrapper">
 
-                    <table class="report-data-table">
+                    <table class="report-data-table" id="reportTable" data-sort="<c:out value='${selectedSort}'/>">
 
                         <thead>
                         <tr>
@@ -387,35 +353,7 @@
 
                         <c:forEach var="item" items="${reportRows}">
 
-                            <c:set var="filterDate"
-                                   value="${reportType eq 'provisioning' ? item.lastUpdate : (reportType eq 'signing' ? (empty item.signedDate ? item.eventDate : item.signedDate) : item.eventDate)}"/>
-                            <c:set var="rowStatus"
-                                   value="${reportType eq 'provisioning' ? item.qdsdStatus : (reportType eq 'signing' ? signingStatusLabels[item.status] : item.status)}"/>
-                            <c:set var="rowFacet"
-                                   value="${(reportType eq 'usage' or reportType eq 'signing') ? item.subscriberName : (reportType eq 'files' ? item.certificateType : (reportType eq 'users' ? item.actionName : (reportType eq 'audit' ? item.subscriberName : item.organization)))}"/>
-                            <c:set var="rowStage" value=""/>
-                            <c:set var="rowStageNote" value=""/>
-                            <c:choose>
-                                <c:when test="${reportType eq 'provisioning'}">
-                                    <c:set var="rowStage" value="${item.lifecycle}"/>
-                                </c:when>
-                                <c:when test="${reportType eq 'files'}">
-                                    <c:set var="rowStage" value="${item.organization}"/>
-                                </c:when>
-                                <c:when test="${reportType eq 'failure'}">
-                                    <c:set var="rowStage" value="${item.actionName}"/>
-                                </c:when>
-                            </c:choose>
-                            <c:set var="rowActionKey" value="${empty item.actionName ? '' : fn:toLowerCase(item.actionName)}"/>
-                            <c:set var="rowBucket" value="${reportType ne 'failure' ? '' : (fn:contains(rowActionKey, 'sign') ? 'signing' : ((fn:contains(rowActionKey, 'download') or fn:contains(rowActionKey, 'dsc')) ? 'dsc' : 'provisioning'))}"/>
-
-                            <tr data-filter-date="${fn:escapeXml(filterDate)}"
-                                data-status="${fn:escapeXml(rowStatus)}"
-                                data-action="${fn:escapeXml(item.actionName)}"
-                                data-facet="${fn:escapeXml(rowFacet)}"
-                                data-stage="${fn:escapeXml(rowStage)}"
-                                data-bucket="${rowBucket}"
-                                <c:if test="${reportType == 'users'}">data-search="<c:out value='${item.organization}'/>"</c:if>>
+                            <tr>
 
                                 <!-- Provisioning Rows -->
                                 <c:if test="${reportType == 'provisioning'}">
@@ -583,6 +521,9 @@
                                             <td>
                                                 <div class="cell-title"><c:out value="${item.certificateType}" default="—"/></div>
                                                 <div class="cell-sub"><c:out value="${item.qdsdId}" default="—"/></div>
+                                                <c:if test="${not empty item.deviceModel}">
+                                                    <div class="cell-sub"><c:out value="${item.deviceModel}"/></div>
+                                                </c:if>
                                             </td>
 
                                             <td>
@@ -646,6 +587,9 @@
                                                     </c:otherwise>
 
                                                 </c:choose>
+                                                <c:if test="${not empty item.signingPlatform}">
+                                                    <div class="cell-sub"><c:out value="${item.signingPlatform}"/></div>
+                                                </c:if>
                                             </td>
 
                                             <td><c:out value="${item.signedDate}" default="—"/></td>
@@ -661,35 +605,55 @@
 
                         </c:forEach>
 
-                        <tr id="noRecordsRow"
-                            style="${empty reportRows ? '' : 'display:none;'}">
-
+                        <c:if test="${empty reportRows}">
+                        <tr id="noRecordsRow">
                             <td colspan="10" class="no-report-records">
-                                No report records found.
+                                <c:choose>
+                                    <c:when test="${not empty searchTerm or not empty selectedStatus or not empty selectedFacet or not empty selectedStage or not empty selectedAction or not empty selectedFailTab or not empty fromDate or not empty toDate}">
+                                        No report records match the current search or filters.
+                                    </c:when>
+                                    <c:otherwise>No report records found.</c:otherwise>
+                                </c:choose>
                             </td>
-
                         </tr>
+                        </c:if>
 
                         </tbody>
 
                     </table>
 
+                <c:if test="${totalRecords > 0}">
+                <c:set var="pagerPages" value="${totalPages > 0 ? totalPages : 1}"/>
+                <c:set var="rangeStart" value="${(currentPage - 1) * pageSize + 1}"/>
+                <c:set var="rangeEnd" value="${currentPage * pageSize > totalRecords ? totalRecords : currentPage * pageSize}"/>
                 <div class="grid-pager users-pagination" id="reportPagination">
 
                     <div class="pagination-left">
                         <label class="pager-size" for="pageSize">Rows
                             <select id="pageSize" class="grid-page-size">
-                                <option value="10" selected>10</option>
-                                <option value="25">25</option>
-                                <option value="50">50</option>
+                                <c:forEach var="sizeOption" items="${pageSizeOptions}">
+                                    <option value="${sizeOption}" ${sizeOption == pageSize ? 'selected' : ''}>${sizeOption}</option>
+                                </c:forEach>
                             </select>
                         </label>
-                        <span class="grid-pager-info" id="recordRange">Showing 0 of 0 records</span>
+                        <span class="grid-pager-info" id="recordRange">
+                            <c:choose>
+                                <c:when test="${reportType == 'failure'}">
+                                    Showing <c:out value="${rangeStart}"/>–<c:out value="${rangeEnd}"/> of <c:out value="${totalRecords}"/> failures
+                                </c:when>
+                                <c:otherwise>
+                                    Showing <c:out value="${rangeStart}"/>–<c:out value="${rangeEnd}"/> of <c:out value="${totalRecords}"/> records
+                                </c:otherwise>
+                            </c:choose>
+                        </span>
                     </div>
 
-                    <nav class="page-nav" id="pageNav" aria-label="Pagination"></nav>
+                    <nav class="page-nav" id="pageNav" aria-label="Pagination"
+                         data-current="${currentPage}"
+                         data-total="${pagerPages}"></nav>
 
                 </div>
+                </c:if>
                 </div>
 
             </section>
@@ -697,12 +661,11 @@
         </main>
 </section>
 
-<script src="${pageContext.request.contextPath}/js/report-dates.js"></script>
 <script src="${pageContext.request.contextPath}/js/table-pager.js"></script>
+
 
 <script>
 
-    // User menu
     function toggleUserMenu() {
         const menu = document.getElementById("logoutMenu");
         menu.hidden = !menu.hidden;
@@ -711,454 +674,297 @@
     document.addEventListener("click", function(event) {
         const menu = document.getElementById("logoutMenu");
         const userMenu = document.querySelector(".user-menu");
-
-        if (!userMenu.contains(event.target)) {
+        if (userMenu && !userMenu.contains(event.target)) {
             menu.hidden = true;
         }
     });
 
-
-    // Report configuration
-    const reportType = "${reportType}";
-
+    const filterForm = document.getElementById("reportFilterForm");
     const searchInput = document.getElementById("reportSearch");
-    const reportTableBody = document.getElementById("reportTableBody");
-    const totalRecordsDisplay = document.getElementById("totalRecords");
-    const noRecordsRow = document.getElementById("noRecordsRow");
-
-    const pageSizeSelect = document.getElementById("pageSize");
-    const recordRange = document.getElementById("recordRange");
-    const pageNav = document.getElementById("pageNav");
-
-    const statusFilter = document.getElementById("statusFilter");
-    const actionFilter = document.getElementById("actionFilter");
-    const facetFilter = document.getElementById("facetFilter");
-    const stageFilter = document.getElementById("stageFilter");
-    const reportSort = document.getElementById("reportSort");
+    const failTabField = document.getElementById("failTabField");
     const fromDateInput = document.getElementById("fromDate");
     const toDateInput = document.getElementById("toDate");
     const clearDatesButton = document.getElementById("clearDates");
     const rangeLabel = document.getElementById("rangeLabel");
-    let failTab = "";
-    const dateRangeError = document.getElementById("dateRangeError");
+    let searchTimer = null;
+    let searchRequestId = 0;
+    let lastSearchedValue = searchInput ? searchInput.value : "";
 
-    const allRows = Array.from(
-        reportTableBody.querySelectorAll("tr:not(#noRecordsRow)")
-    );
-
-    let filteredRows = [...allRows];
-    let currentPage = 1;
-    let pageSize = 10;
-
-    let sortColumn = -1;
-    let sortDirection = "asc";
-
-
-    // Populate Action filters from actual table values
-    function populateActionFilter() {
-
-        if (!actionFilter) {
-            return;
-        }
-
-        const actions = [
-            ...new Set(
-                allRows.map(row => (row.dataset.action || "").trim()).filter(Boolean)
-            )
-        ].sort((a, b) => a.localeCompare(b));
-
-        actionFilter.innerHTML = '<option value="">' + (actionFilter.dataset.empty || "Action") + '</option>';
-
-        actions.forEach(action => {
-            const option = document.createElement("option");
-            option.value = action.toLowerCase();
-            option.textContent = action;
-            actionFilter.appendChild(option);
-        });
-    }
-
-
-    // Get the date column index for the current report type
-    function getDateCellIndex() {
-        switch (reportType) {
-            case "provisioning": return 5;
-            case "usage": return 3;
-            case "device": return 5;
-            case "failure": return 3;
-            case "download": return 7;
-            case "signing": return 8;
-            case "users": return 4;
-            default: return -1;
-        }
-    }
-
-    // Date used for range filtering; signing rows fall back to the created date
-    function getRowFilterDate(row, dateCellIndex) {
-        const fallbackDate = row.dataset.filterDate || "";
-
-        if (fallbackDate !== "") {
-            return ReportDates.toDateKey(fallbackDate);
-        }
-
-        return dateCellIndex >= 0 && row.cells[dateCellIndex]
-            ? ReportDates.toDateKey(row.cells[dateCellIndex].innerText)
-            : "";
-    }
-
-    // Filter records
-    function filterReport() {
-
-        const searchValue = searchInput.value.toLowerCase().trim();
-        let selectedFromDate = fromDateInput ? fromDateInput.value : "";
-        let selectedToDate = toDateInput ? toDateInput.value : "";
-        const dateCellIndex = getDateCellIndex();
-
-        const invalidRange = selectedFromDate !== ""
-            && selectedToDate !== ""
-            && selectedFromDate > selectedToDate;
-
-        if (dateRangeError) {
-            dateRangeError.hidden = !invalidRange;
-        }
-
-        if (invalidRange) {
-            selectedFromDate = "";
-            selectedToDate = "";
-        }
-
-        const selectedStatus = statusFilter
-            ? statusFilter.value.toLowerCase()
-            : "";
-
-        const selectedAction = actionFilter
-            ? actionFilter.value.toLowerCase()
-            : "";
-        const selectedFacet = facetFilter ? facetFilter.value.toLowerCase() : "";
-        const selectedStage = stageFilter ? stageFilter.value.toLowerCase() : "";
-
-        filteredRows = allRows.filter(row => {
-
-            const rowText = (row.innerText + " " + (row.dataset.search || "")).toLowerCase();
-
-            const matchesSearch = rowText.includes(searchValue);
-
-            let matchesStatus = true;
-            let matchesAction = true;
-            let matchesDate = true;
-
-            if (fromDateInput && (selectedFromDate !== "" || selectedToDate !== "")) {
-                const rowDate = getRowFilterDate(row, dateCellIndex);
-
-                // Exclude rows with missing/unparseable dates when a date range is set.
-                if (!rowDate) {
-                    matchesDate = false;
+    function buildReportUrl(overrides) {
+        const url = new URL(window.location.pathname, window.location.origin);
+        const params = new URLSearchParams(new FormData(filterForm));
+        if (overrides) {
+            Object.keys(overrides).forEach(function(key) {
+                const value = overrides[key];
+                if (value === null || value === undefined || value === "") {
+                    params.delete(key);
                 } else {
-                    if (selectedFromDate !== "" && rowDate < selectedFromDate) {
-                        matchesDate = false;
-                    }
-                    if (selectedToDate !== "" && rowDate > selectedToDate) {
-                        matchesDate = false;
-                    }
+                    params.set(key, String(value));
                 }
-            }
-
-            if (selectedStatus !== "") {
-
-                const statusText = (row.dataset.status || "").trim().toLowerCase();
-                matchesStatus = statusText === selectedStatus;
-            }
-
-            if (selectedAction !== "") {
-
-                const actionText = (row.dataset.action || "").trim().toLowerCase();
-
-                matchesAction = actionText === selectedAction;
-            }
-
-            const matchesFacet = selectedFacet === ""
-                || (row.dataset.facet || "").trim().toLowerCase() === selectedFacet;
-            const matchesStage = selectedStage === ""
-                || (row.dataset.stage || "").trim().toLowerCase() === selectedStage;
-            const matchesTab = failTab === "" || (row.dataset.bucket || "") === failTab;
-
-            return matchesSearch && matchesStatus && matchesAction && matchesDate
-                && matchesFacet && matchesStage && matchesTab;
-
-        });
-
-        applyReportSort();
-        currentPage = 1;
-        renderTable();
-        paintRangeLabel();
-    }
-
-    function fillDynamicFilter(select, attribute) {
-        if (!select || !select.dataset.empty) {
-            return;
-        }
-        const values = [...new Set(allRows.map(row => (row.dataset[attribute] || "").trim()).filter(Boolean))]
-            .sort((a, b) => a.localeCompare(b));
-        select.innerHTML = '<option value="">' + select.dataset.empty + '</option>';
-        values.forEach(value => {
-            const option = document.createElement("option");
-            option.value = value.toLowerCase();
-            option.textContent = value;
-            select.appendChild(option);
-        });
-    }
-
-    function applyReportSort() {
-        const mode = reportSort ? reportSort.value : "";
-        if (mode === "name-asc") {
-            filteredRows.sort((a, b) => (a.cells[0]?.innerText || "").localeCompare(b.cells[0]?.innerText || "", undefined, { sensitivity: "base" }));
-        } else if (mode === "date-desc" || mode === "date-asc") {
-            filteredRows.sort((a, b) => {
-                const left = ReportDates.toSortValue(a.dataset.filterDate || "");
-                const right = ReportDates.toSortValue(b.dataset.filterDate || "");
-                if (left === null) return 1;
-                if (right === null) return -1;
-                return mode === "date-desc" ? right - left : left - right;
             });
         }
+        url.search = params.toString();
+        return url;
+    }
+
+    function navigate(overrides) {
+        window.location.href = buildReportUrl(overrides).toString();
     }
 
     function paintRangeLabel() {
         if (!rangeLabel || !fromDateInput) {
             return;
         }
-        const format = value => {
+        const format = function(value) {
             if (!value) return "";
             const parts = value.split("-");
             const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
             return parts[2] + " " + months[Number(parts[1]) - 1] + " " + parts[0];
         };
         const from = format(fromDateInput.value);
-        const to = format(toDateInput.value);
+        const to = format(toDateInput ? toDateInput.value : "");
         rangeLabel.textContent = from || to ? (from || "…") + " – " + (to || "…") : "Date range";
         if (clearDatesButton) {
-            clearDatesButton.hidden = !(fromDateInput.value || toDateInput.value);
+            clearDatesButton.hidden = !(fromDateInput.value || (toDateInput && toDateInput.value));
         }
     }
 
-
-    // Sort records
-    function sortTable(columnIndex) {
-
-        if (sortColumn === columnIndex) {
-            sortDirection = sortDirection === "asc" ? "desc" : "asc";
-        } else {
-            sortColumn = columnIndex;
-            sortDirection = "asc";
+    function bindPager() {
+        const pageNav = document.getElementById("pageNav");
+        if (!pageNav || !window.TablePager) {
+            return;
         }
-
-        filteredRows.sort((rowA, rowB) => {
-
-            const valueA = rowA.cells[columnIndex]?.innerText.trim() || "";
-            const valueB = rowB.cells[columnIndex]?.innerText.trim() || "";
-
-            const numberA = Number(valueA);
-            const numberB = Number(valueB);
-
-            const dateA = ReportDates.toSortValue(valueA);
-            const dateB = ReportDates.toSortValue(valueB);
-
-            let comparison;
-
-            if (dateA !== null || dateB !== null) {
-
-                // Rows without a date always sort after dated rows.
-                if (dateA === null) {
-                    return 1;
-                }
-                if (dateB === null) {
-                    return -1;
-                }
-
-                comparison = dateA - dateB;
-
-            } else if (valueA !== "" && valueB !== ""
-                && !Number.isNaN(numberA)
-                && !Number.isNaN(numberB)) {
-
-                comparison = numberA - numberB;
-
-            } else {
-
-                comparison = valueA.localeCompare(valueB, undefined, {
-                    numeric: true,
-                    sensitivity: "base"
-                });
-
+        window.TablePager.render(
+            pageNav,
+            Number(pageNav.dataset.current) || 1,
+            Number(pageNav.dataset.total) || 1,
+            function (page) {
+                navigate({ page: String(page) });
             }
-
-            return sortDirection === "asc"
-                ? comparison
-                : -comparison;
-
-        });
-
-        document.querySelectorAll(".report-data-table th").forEach(th => {
-            const oldIndicator = th.querySelector(".sort-indicator");
-            if (oldIndicator) {
-                oldIndicator.remove();
-            }
-        });
-
-        const heading = document.querySelectorAll(".report-data-table th")[columnIndex];
-
-        if (heading) {
-            const indicator = document.createElement("span");
-            indicator.className = "sort-indicator";
-            indicator.textContent = sortDirection === "asc" ? "▲" : "▼";
-            heading.appendChild(indicator);
-        }
-
-        currentPage = 1;
-        renderTable();
-    }
-
-
-    // Attach sorting to all column headings
-    document.querySelectorAll(
-        ".report-data-table th[data-sortable='true']"
-    ).forEach((heading, index) => {
-
-        heading.addEventListener("click", function() {
-            sortTable(index);
-        });
-
-    });
-
-
-    // Render table and pagination
-    function renderTable() {
-
-        const totalRecords = filteredRows.length;
-        const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize) || 1);
-
-        currentPage = Math.min(Math.max(currentPage, 1), totalPages);
-
-        const startIndex = (currentPage - 1) * pageSize;
-
-        const endIndex = Math.min(
-            startIndex + pageSize,
-            totalRecords
         );
-
-        allRows.forEach(row => {
-            row.style.display = "none";
-        });
-
-        filteredRows.slice(startIndex, endIndex).forEach(row => {
-            row.style.display = "";
-        });
-
-        totalRecordsDisplay.textContent = totalRecords;
-
-        recordRange.textContent = reportType === "failure"
-            ? (totalRecords === 0
-                ? "Showing 0 of 0 failures"
-                : "Showing " + (startIndex + 1) + "–" + endIndex + " of " + totalRecords + " failures")
-            : window.TablePager.showing(
-                totalRecords === 0 ? 0 : startIndex + 1,
-                endIndex,
-                totalRecords
-            );
-        window.TablePager.render(pageNav, currentPage, totalRecords === 0 ? 1 : totalPages, function (page) {
-            currentPage = page;
-            renderTable();
-        });
-
-        const emptyCell = noRecordsRow.querySelector("td");
-        if (emptyCell) {
-            emptyCell.textContent = allRows.length === 0
-                ? "No report records found."
-                : "No report records match the current search or filters.";
-        }
-
-        noRecordsRow.style.display =
-            totalRecords === 0 ? "" : "none";
     }
 
+    function bindColumns() {
+        const table = document.getElementById("reportTable");
+        if (!table) {
+            return;
+        }
+        const sort = table.getAttribute("data-sort") || "";
+        const match = /^col:(\d+):(asc|desc)$/.exec(sort);
+        table.querySelectorAll("th[data-sortable='true']").forEach(function(heading, index) {
+            const old = heading.querySelector(".sort-indicator");
+            if (old) {
+                old.remove();
+            }
+            if (match && Number(match[1]) === index) {
+                const indicator = document.createElement("span");
+                indicator.className = "sort-indicator";
+                indicator.textContent = match[2] === "asc" ? "▲" : "▼";
+                heading.appendChild(indicator);
+            }
+            heading.onclick = function() {
+                const asc = "col:" + index + ":asc";
+                const next = sort === asc ? "col:" + index + ":desc" : asc;
+                navigate({ sort: next, page: "1" });
+            };
+        });
+    }
 
-    pageSizeSelect.addEventListener("change", function() {
-        pageSize = Number(this.value);
-        currentPage = 1;
-        renderTable();
+    function bindPageSize() {
+        const pageSizeSelect = document.getElementById("pageSize");
+        if (!pageSizeSelect) {
+            return;
+        }
+        pageSizeSelect.onchange = function() {
+            const sizeField = filterForm.querySelector('input[name="size"]');
+            if (sizeField) {
+                sizeField.value = this.value;
+            }
+            navigate({ size: this.value, page: "1" });
+        };
+    }
+
+    function restoreSearchFocus() {
+        if (!searchInput) {
+            return;
+        }
+        searchInput.focus();
+        try {
+            const end = searchInput.value.length;
+            searchInput.setSelectionRange(end, end);
+        } catch (e) {}
+    }
+
+    function refreshReportResults(searchValue) {
+        const requestId = ++searchRequestId;
+        const url = buildReportUrl({
+            search: searchValue == null ? "" : searchValue,
+            page: "1"
+        });
+        return fetch(url.toString(), {
+            credentials: "same-origin",
+            headers: {
+                "X-Requested-With": "XMLHttpRequest",
+                "Accept": "text/html"
+            }
+        }).then(function(response) {
+            if (requestId !== searchRequestId) {
+                return null;
+            }
+            if (response.redirected && /\/login(\?|$)/i.test(response.url)) {
+                window.location.href = response.url;
+                return null;
+            }
+            if (!response.ok) {
+                throw new Error("Report search failed");
+            }
+            return response.text();
+        }).then(function(html) {
+            if (html == null || requestId !== searchRequestId) {
+                return;
+            }
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            const newWrapper = doc.querySelector(".report-table-wrapper");
+            const currentWrapper = document.querySelector(".report-table-wrapper");
+            if (!newWrapper || !currentWrapper) {
+                window.location.href = url.toString();
+                return;
+            }
+            currentWrapper.replaceWith(newWrapper);
+            const totalRecordsDisplay = document.getElementById("totalRecords");
+            const newTotal = doc.getElementById("totalRecords");
+            if (totalRecordsDisplay && newTotal) {
+                totalRecordsDisplay.textContent = newTotal.textContent;
+            }
+            lastSearchedValue = searchValue == null ? "" : searchValue;
+            history.replaceState(null, "", url.pathname + url.search);
+            bindColumns();
+            bindPageSize();
+            bindPager();
+            restoreSearchFocus();
+        }).catch(function() {
+            if (requestId === searchRequestId) {
+                filterForm.submit();
+            }
+        });
+    }
+
+    bindColumns();
+    bindPageSize();
+    bindPager();
+    paintRangeLabel();
+
+    ["statusFilter", "actionFilter", "facetFilter", "stageFilter", "reportSort"].forEach(function(id) {
+        const el = document.getElementById(id);
+        if (!el) {
+            return;
+        }
+        el.addEventListener("change", function() {
+            navigate({ page: "1" });
+        });
     });
 
-    searchInput.addEventListener("input", filterReport);
-
-    if (statusFilter) {
-        statusFilter.addEventListener("change", filterReport);
-    }
-
-    if (actionFilter) {
-        actionFilter.addEventListener("change", filterReport);
-    }
-    if (facetFilter) {
-        facetFilter.addEventListener("change", filterReport);
-    }
-    if (stageFilter) {
-        stageFilter.addEventListener("change", filterReport);
-    }
-    if (reportSort) {
-        reportSort.addEventListener("change", filterReport);
-    }
-    document.querySelectorAll("[data-fail-tab]").forEach(button => {
+    document.querySelectorAll("[data-fail-tab]").forEach(function(button) {
         button.addEventListener("click", function() {
-            failTab = button.dataset.failTab || "";
-            document.querySelectorAll("[data-fail-tab]").forEach(item => item.classList.toggle("is-on", item === button));
-            filterReport();
+            const value = button.dataset.failTab || "";
+            if (failTabField) {
+                failTabField.value = value;
+            }
+            navigate({ failTab: value, page: "1" });
         });
     });
 
     if (fromDateInput) {
-        fromDateInput.addEventListener("change", filterReport);
-        toDateInput.addEventListener("change", filterReport);
+        fromDateInput.addEventListener("change", function() {
+            paintRangeLabel();
+            navigate({ fromDate: fromDateInput.value, toDate: toDateInput ? toDateInput.value : "", page: "1" });
+        });
     }
-
+    if (toDateInput) {
+        toDateInput.addEventListener("change", function() {
+            paintRangeLabel();
+            navigate({ fromDate: fromDateInput ? fromDateInput.value : "", toDate: toDateInput.value, page: "1" });
+        });
+    }
     if (clearDatesButton) {
         clearDatesButton.addEventListener("click", function() {
-            fromDateInput.value = "";
-            toDateInput.value = "";
-            filterReport();
+            if (fromDateInput) fromDateInput.value = "";
+            if (toDateInput) toDateInput.value = "";
+            paintRangeLabel();
+            navigate({ fromDate: "", toDate: "", page: "1" });
         });
     }
 
-    // Initial setup
-    populateActionFilter();
-    fillDynamicFilter(facetFilter, "facet");
-    fillDynamicFilter(stageFilter, "stage");
-    if (statusFilter && statusFilter.dataset.from === "status") {
-        statusFilter.dataset.empty = statusFilter.dataset.empty || "Status";
-        fillDynamicFilter(statusFilter, "status");
+    if (searchInput) {
+        searchInput.addEventListener("input", function() {
+            window.clearTimeout(searchTimer);
+            searchTimer = window.setTimeout(function() {
+                const nextValue = searchInput.value;
+                if (nextValue === lastSearchedValue) {
+                    return;
+                }
+                refreshReportResults(nextValue);
+            }, 350);
+        });
+        searchInput.addEventListener("keydown", function(event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                window.clearTimeout(searchTimer);
+                refreshReportResults(searchInput.value);
+            }
+        });
     }
-    filterReport();
 
     const exportButton = document.getElementById("reportExport");
     const reportSnack = document.getElementById("reportSnack");
     if (exportButton) {
         exportButton.addEventListener("click", function() {
-            const header = Array.from(document.querySelectorAll(".report-data-table thead th"))
-                .map(function(cell) { return cell.innerText.replace(/[▲▼]/g, "").trim(); });
-            const lines = [header];
-            filteredRows.forEach(function(row) {
-                lines.push(Array.from(row.cells).map(function(cell) {
-                    return '"' + cell.innerText.replace(/"/g, '""').trim() + '"';
-                }));
-            });
-            const blob = new Blob([lines.map(function(line) { return line.join(","); }).join("\n")], { type: "text/csv" });
-            const link = document.createElement("a");
-            link.href = URL.createObjectURL(blob);
-            link.download = "report.csv";
-            link.click();
-            URL.revokeObjectURL(link.href);
+            const url = buildReportUrl({ export: "csv", page: "" });
+            const total = document.getElementById("totalRecords");
             if (reportSnack) {
                 reportSnack.hidden = false;
-                reportSnack.textContent = "Exported " + filteredRows.length + " records.";
-                window.setTimeout(function() { reportSnack.hidden = true; }, 5000);
+                reportSnack.textContent = "Exporting "
+                    + (total ? total.textContent.trim() : "")
+                    + " records.";
             }
+            fetch(url.toString(), {
+                credentials: "same-origin",
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest",
+                    "Accept": "text/csv"
+                }
+            }).then(function(response) {
+                if (response.redirected && /\/login(\?|$)/i.test(response.url)) {
+                    window.location.href = response.url;
+                    return null;
+                }
+                if (!response.ok) {
+                    throw new Error("Export failed");
+                }
+                const disposition = response.headers.get("Content-Disposition") || "";
+                const nameMatch = /filename="([^"]+)"/.exec(disposition);
+                const filename = nameMatch ? nameMatch[1] : "report.csv";
+                return response.blob().then(function(blob) {
+                    return { blob: blob, filename: filename };
+                });
+            }).then(function(file) {
+                if (!file) {
+                    return;
+                }
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(file.blob);
+                link.download = file.filename;
+                link.click();
+                URL.revokeObjectURL(link.href);
+                if (reportSnack) {
+                    window.setTimeout(function() { reportSnack.hidden = true; }, 5000);
+                }
+            }).catch(function() {
+                if (reportSnack) {
+                    reportSnack.hidden = false;
+                    reportSnack.textContent = "Export failed.";
+                }
+            });
         });
     }
 

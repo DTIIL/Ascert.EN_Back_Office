@@ -244,6 +244,7 @@
                             <div><dt>Mobile</dt><dd><c:out value="${empty qdsdDetails.mobileE164 ? dash : qdsdDetails.mobileE164}"/></dd></div>
                             <div><dt>Organisation</dt><dd><c:out value="${empty qdsdDetails.organizationName ? dash : qdsdDetails.organizationName}"/></dd></div>
                             <div><dt>Factory Provisioned Date</dt><dd><c:out value="${empty qdsdDetails.createdDate ? dash : qdsdDetails.createdDate}"/></dd></div>
+                            <c:if test="${not empty qdsdDetails.createdIp}"><div><dt>Created IP</dt><dd><c:out value="${qdsdDetails.createdIp}"/></dd></div></c:if>
                         </dl>
                     </article>
                     <article class="qd-card">
@@ -252,6 +253,7 @@
                             <div><dt>Paired device</dt><dd><c:out value="${empty qdsdDetails.deviceModel ? (empty qdsdDetails.deviceId ? dash : qdsdDetails.deviceId) : qdsdDetails.deviceModel}"/></dd></div>
                             <div><dt>Paired by</dt><dd><c:out value="${empty qdsdDetails.assignedUser ? dash : qdsdDetails.assignedUser}"/></dd></div>
                             <div><dt>Paired Date</dt><dd><c:out value="${empty qdsdDetails.pairingRequestedDate ? dash : qdsdDetails.pairingRequestedDate}"/></dd></div>
+                            <div><dt>Pairing expiry</dt><dd><c:out value="${empty qdsdDetails.pairingExpiryDate ? dash : qdsdDetails.pairingExpiryDate}"/></dd></div>
                             <div><dt>Last pairing attempt</dt><dd><c:out value="${empty qdsdDetails.pairingRequestedDate ? dash : qdsdDetails.pairingRequestedDate}"/></dd></div>
                             <c:if test="${not empty qdsdDetails.firmwareVersion}"><div><dt>Firmware</dt><dd><c:out value="${qdsdDetails.firmwareVersion}"/></dd></div></c:if>
                             <c:if test="${not empty qdsdDetails.deviceVersion}"><div><dt>Device version</dt><dd><c:out value="${qdsdDetails.deviceVersion}"/></dd></div></c:if>
@@ -297,70 +299,53 @@
             <div id="history" class="qd-panel" hidden>
                 <article class="qd-card qd-history">
                     <div class="qd-filters" role="tablist" aria-label="History filters">
-                        <button type="button" class="is-on" data-filter="all">All activity</button>
-                        <button type="button" data-filter="download">DSC downloads <c:out value="${downloadCount}"/></button>
-                        <button type="button" data-filter="signing">Signing <c:out value="${signingCount}"/></button>
-                        <button type="button" data-filter="error">Errors only <c:out value="${errorTotal}"/></button>
+                        <button type="button" class="${historyFilter eq 'all' ? 'is-on' : ''}" data-filter="all">All activity</button>
+                        <button type="button" class="${historyFilter eq 'download' ? 'is-on' : ''}" data-filter="download">DSC downloads <c:out value="${downloadCount}"/></button>
+                        <button type="button" class="${historyFilter eq 'signing' ? 'is-on' : ''}" data-filter="signing">Signing <c:out value="${signingCount}"/></button>
+                        <button type="button" class="${historyFilter eq 'error' ? 'is-on' : ''}" data-filter="error">Errors only <c:out value="${errorTotal}"/></button>
                     </div>
                     <div id="qdEvents">
-                        <c:forEach var="history" items="${downloadHistory}">
-                            <c:set var="failed" value="${fn:contains(fn:toLowerCase(history.status), 'fail') or fn:contains(fn:toLowerCase(history.status), 'error')}"/>
-                            <article class="qd-event ${failed ? 'is-fail' : ''}" data-kind="download" data-error="${failed}">
-                                <time><c:out value="${history.dateTime}" default="—"/></time>
+                        <c:forEach var="event" items="${historyEvents}">
+                            <article class="qd-event ${event.error ? 'is-fail' : ''}" data-kind="<c:out value='${event.kind}'/>" data-error="${event.error}">
+                                <time><c:out value="${empty event.when ? '—' : event.when}"/></time>
                                 <span class="qd-event-icon" aria-hidden="true"></span>
                                 <div>
-                                    <strong><c:out value="${empty history.status ? 'DSC download' : history.status}"/></strong>
-                                    <p><c:out value="${empty history.errorDetails ? history.status : history.errorDetails}" default="Download recorded."/></p>
-                                    <span><c:out value="${history.downloadedBy}" default=""/> · <c:out value="${history.caName}" default=""/> · Attempt <c:out value="${history.attempt}" default="—"/></span>
-                                </div>
-                            </article>
-                        </c:forEach>
-                        <c:forEach var="history" items="${signingHistory}">
-                            <c:set var="failed" value="${fn:contains(fn:toLowerCase(history.status), 'fail') or fn:contains(fn:toLowerCase(history.status), 'error')}"/>
-                            <article class="qd-event ${failed ? 'is-fail' : ''}" data-kind="signing" data-error="${failed}">
-                                <time><c:out value="${history.signedAt}" default="—"/></time>
-                                <span class="qd-event-icon" aria-hidden="true"></span>
-                                <div>
-                                    <strong><c:out value="${empty history.status ? 'Signing' : history.status}"/></strong>
-                                    <p><c:out value="${empty history.errorDetails ? history.document : history.errorDetails}" default="Signing recorded."/></p>
-                                    <span><c:out value="${history.signedBy}" default=""/> · <c:out value="${history.document}" default=""/></span>
-                                </div>
-                            </article>
-                        </c:forEach>
-                        <c:forEach var="error" items="${errorLogs}">
-                            <article class="qd-event is-fail" data-kind="error" data-error="true">
-                                <time><c:out value="${error.dateTime}" default="—"/></time>
-                                <span class="qd-event-icon" aria-hidden="true"></span>
-                                <div>
-                                    <strong><c:out value="${empty error.status ? 'Error' : error.status}"/></strong>
-                                    <p><c:out value="${empty error.hostDetails ? 'Not applicable' : error.hostDetails}"/></p>
-                                    <span><c:out value="${error.ipAddress}" default=""/></span>
-                                </div>
-                            </article>
-                        </c:forEach>
-                        <c:forEach var="activity" items="${activityHistory}">
-                            <article class="qd-event" data-kind="activity" data-error="false">
-                                <time><c:out value="${activity.dateTime}" default="—"/></time>
-                                <span class="qd-event-icon" aria-hidden="true"></span>
-                                <div>
-                                    <strong><c:out value="${empty activity.activity ? 'Activity' : activity.activity}"/></strong>
-                                    <p><c:out value="${empty activity.hostDetails ? 'Not applicable' : activity.hostDetails}"/></p>
-                                    <span><c:out value="${activity.ipAddress}" default=""/></span>
+                                    <strong><c:out value="${event.title}"/></strong>
+                                    <p><c:out value="${event.detail}"/></p>
+                                    <span><c:out value="${event.meta}"/></span>
                                 </div>
                             </article>
                         </c:forEach>
                     </div>
-                    <div class="qd-empty" id="qdHistoryEmpty" hidden>
+                    <div class="qd-empty" id="qdHistoryEmpty" ${historyTotalRecords > 0 ? 'hidden' : ''}>
                         <span aria-hidden="true">
                             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>
                         </span>
                         <strong>No activity yet</strong>
                         <p>Pairing, DSC downloads, signing and admin actions for this QDSD will appear here as they happen.</p>
                     </div>
-                    <div class="qd-pager" id="qdPager" hidden>
-                        <span id="qdPagerInfo"></span>
-                        <nav id="qdPagerNav" aria-label="History pages"></nav>
+                    <c:if test="${historyTotalRecords > 0}">
+                    <c:set var="historyPagerPages" value="${historyTotalPages > 0 ? historyTotalPages : 1}"/>
+                    <c:set var="historyRangeStart" value="${(historyCurrentPage - 1) * historyPageSize + 1}"/>
+                    <c:set var="historyRangeEnd" value="${historyCurrentPage * historyPageSize > historyTotalRecords ? historyTotalRecords : historyCurrentPage * historyPageSize}"/>
+                    <div class="qd-pager grid-pager users-pagination" id="qdPager">
+                        <div class="pagination-left">
+                            <label class="pager-size" for="historyPageSize">Rows
+                                <select id="historyPageSize" class="grid-page-size">
+                                    <c:forEach var="sizeOption" items="${pageSizeOptions}">
+                                        <option value="${sizeOption}" ${sizeOption == historyPageSize ? 'selected' : ''}>${sizeOption}</option>
+                                    </c:forEach>
+                                </select>
+                            </label>
+                            <span id="qdPagerInfo">
+                                Showing <c:out value="${historyRangeStart}"/>–<c:out value="${historyRangeEnd}"/> of <c:out value="${historyTotalRecords}"/>
+                            </span>
+                        </div>
+                        <nav class="page-nav" id="qdPagerNav" aria-label="History pages"
+                             data-current="${historyCurrentPage}"
+                             data-total="${historyPagerPages}"></nav>
                     </div>
+                    </c:if>
                 </article>
             </div>
         </section>
@@ -368,6 +353,8 @@
 </section>
 <div class="qd-snack" id="qdSnack" hidden role="status"></div>
 
+<script src="${pageContext.request.contextPath}/js/ui-persist.js"></script>
+<script src="${pageContext.request.contextPath}/js/table-pager.js"></script>
 <script>
     function toggleUserMenu() {
         const menu = document.getElementById("logoutMenu");
@@ -384,74 +371,81 @@
         }
     });
 
+    function activateQdTab(tabId, persist) {
+        const tab = document.querySelector('.qd-tab[data-tab="' + tabId + '"]');
+        if (!tab) {
+            return;
+        }
+        document.querySelectorAll(".qd-tab").forEach(function(item) {
+            item.classList.remove("is-on");
+            item.setAttribute("aria-selected", "false");
+        });
+        tab.classList.add("is-on");
+        tab.setAttribute("aria-selected", "true");
+        document.getElementById("overview").hidden = tabId !== "overview";
+        document.getElementById("history").hidden = tabId !== "history";
+        if (persist && window.UiPersist) {
+            if (tabId === "overview") {
+                window.UiPersist.set("tab", null);
+            } else {
+                window.UiPersist.set("tab", tabId);
+            }
+        }
+    }
+
     document.querySelectorAll(".qd-tab").forEach(function(tab) {
         tab.addEventListener("click", function() {
-            document.querySelectorAll(".qd-tab").forEach(function(item) {
-                item.classList.remove("is-on");
-                item.setAttribute("aria-selected", "false");
-            });
-            tab.classList.add("is-on");
-            tab.setAttribute("aria-selected", "true");
-            document.getElementById("overview").hidden = tab.dataset.tab !== "overview";
-            document.getElementById("history").hidden = tab.dataset.tab !== "history";
+            activateQdTab(tab.dataset.tab, true);
         });
     });
 
-    const events = Array.prototype.slice.call(document.querySelectorAll("#qdEvents .qd-event"));
-    const empty = document.getElementById("qdHistoryEmpty");
-    const pager = document.getElementById("qdPager");
-    const pagerInfo = document.getElementById("qdPagerInfo");
-    const pagerNav = document.getElementById("qdPagerNav");
-    let filter = "all";
-    let page = 1;
-    const pageSize = 10;
-
-    function visibleEvents() {
-        return events.filter(function(item) {
-            if (filter === "all") return true;
-            if (filter === "error") return item.dataset.error === "true" || item.dataset.kind === "error";
-            return item.dataset.kind === filter;
-        });
-    }
-
-    function renderHistory() {
-        const rows = visibleEvents();
-        const pages = Math.max(1, Math.ceil(rows.length / pageSize));
-        page = Math.min(page, pages);
-        const start = (page - 1) * pageSize;
-        events.forEach(function(item) { item.hidden = true; });
-        rows.slice(start, start + pageSize).forEach(function(item) { item.hidden = false; });
-        empty.hidden = rows.length !== 0;
-        pager.hidden = rows.length === 0;
-        const end = Math.min(start + pageSize, rows.length);
-        pagerInfo.textContent = rows.length === 0 ? "" : "Showing " + (start + 1) + "–" + end + " of " + rows.length;
-        pagerNav.innerHTML = "";
-        for (let index = 1; index <= pages && rows.length; index += 1) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent = String(index);
-            if (index === page) button.className = "is-on";
-            button.addEventListener("click", function() {
-                page = index;
-                renderHistory();
+    function historyUrl(overrides) {
+        const url = new URL(window.location.href);
+        if (overrides) {
+            Object.keys(overrides).forEach(function(key) {
+                const value = overrides[key];
+                if (value === null || value === undefined || value === "" || (key === "hf" && value === "all")) {
+                    url.searchParams.delete(key);
+                } else {
+                    url.searchParams.set(key, String(value));
+                }
             });
-            pagerNav.appendChild(button);
         }
+        if (!url.searchParams.get("tab")) {
+            url.searchParams.set("tab", "history");
+        }
+        return url;
     }
 
     document.querySelectorAll(".qd-filters button").forEach(function(button) {
         button.addEventListener("click", function() {
-            document.querySelectorAll(".qd-filters button").forEach(function(item) { item.classList.remove("is-on"); });
-            button.classList.add("is-on");
-            filter = button.dataset.filter;
-            page = 1;
-            renderHistory();
+            const value = button.dataset.filter || "all";
+            window.location.href = historyUrl({ hf: value, page: "1" }).toString();
         });
     });
-    renderHistory();
 
-    if (location.hash === "#history") {
-        document.querySelector('.qd-tab[data-tab="history"]').click();
+    const historyPageSize = document.getElementById("historyPageSize");
+    if (historyPageSize) {
+        historyPageSize.addEventListener("change", function() {
+            window.location.href = historyUrl({ size: this.value, page: "1" }).toString();
+        });
+    }
+    const pagerNav = document.getElementById("qdPagerNav");
+    if (pagerNav && window.TablePager) {
+        window.TablePager.render(
+            pagerNav,
+            Number(pagerNav.dataset.current) || 1,
+            Number(pagerNav.dataset.total) || 1,
+            function (page) {
+                window.location.href = historyUrl({ page: String(page) }).toString();
+            }
+        );
+    }
+
+    const savedTab = (window.UiPersist && window.UiPersist.get("tab"))
+        || (window.UiPersist && window.UiPersist.hashId() === "history" ? "history" : null);
+    if (savedTab === "history" || (window.UiPersist && window.UiPersist.get("hf")) || new URLSearchParams(window.location.search).has("page")) {
+        activateQdTab("history", false);
     }
 
     const more = document.querySelector(".qd-more");

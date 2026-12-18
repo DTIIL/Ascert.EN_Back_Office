@@ -20,9 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
-import java.security.SecureRandom;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -31,24 +28,6 @@ import java.util.Objects;
 
 @Service
 public class UserManagementService {
-
-    private static final String UPPERCASE =
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-    private static final String LOWERCASE =
-            "abcdefghijklmnopqrstuvwxyz";
-
-    private static final String NUMBERS =
-            "0123456789";
-
-    private static final String SPECIAL =
-            "!@#$%&*";
-
-    private static final String ALL_CHARACTERS =
-            UPPERCASE + LOWERCASE + NUMBERS + SPECIAL;
-
-    private static final SecureRandom SECURE_RANDOM =
-            new SecureRandom();
 
     private static final String FACTORY_SUPERVISOR_ROLE = "Factory Supervisor";
 
@@ -224,40 +203,6 @@ public class UserManagementService {
         return rolesById;
     }
 
-    // Generate a random 8-character password.
-    private String generatePassword() {
-
-        List<Character> characters = new ArrayList<>();
-
-        // Ensure at least one character from each category.
-        characters.add(randomCharacter(UPPERCASE));
-        characters.add(randomCharacter(LOWERCASE));
-        characters.add(randomCharacter(NUMBERS));
-        characters.add(randomCharacter(SPECIAL));
-
-        // Fill the remaining four characters.
-        while (characters.size() < 8) {
-            characters.add(randomCharacter(ALL_CHARACTERS));
-        }
-
-        // Shuffle characters to avoid predictable positions.
-        Collections.shuffle(characters, SECURE_RANDOM);
-
-        StringBuilder password = new StringBuilder();
-
-        for (Character character : characters) {
-            password.append(character);
-        }
-
-        return password.toString();
-    }
-
-    private char randomCharacter(String characters) {
-        return characters.charAt(
-                SECURE_RANDOM.nextInt(characters.length())
-        );
-    }
-
     private void validateUser(
             String name,
             String email,
@@ -341,7 +286,7 @@ public class UserManagementService {
     }
 
     @Transactional
-    public String addUser(
+    public void addUser(
             String name,
             String email,
             String mobileNumber,
@@ -367,6 +312,7 @@ public class UserManagementService {
             );
         }
 
+        // SSO login uses email; username is still stored for DB uniqueness.
         String normalizedUsername = uniqueUsernameFromEmail(normalizedEmail, null);
 
         if (createdIp == null || createdIp.isBlank()) {
@@ -374,9 +320,6 @@ public class UserManagementService {
                     "Unable to determine the creator IP address."
             );
         }
-
-        // Generate the password automatically.
-        String generatedPassword = generatePassword();
 
         User user = new User();
 
@@ -386,17 +329,14 @@ public class UserManagementService {
         user.setMobileNumber(Long.valueOf(mobileNumber));
         user.setUserRole(roleId);
         user.setStatus(status);
-
-        // Store generated password as plain text for the current phase.
-        user.setPassword(generatedPassword);
+        // SSO-only sign-in: no password is generated or used for login.
+        // Empty string avoids a DB NOT NULL failure without a schema change.
+        user.setPassword("");
 
         user.setCreatedDate(OffsetDateTime.now());
         user.setCreatedIp(createdIp);
 
         userRepository.save(user);
-
-        // Return the generated password to the controller.
-        return generatedPassword;
     }
 
     @Transactional
@@ -443,6 +383,7 @@ public class UserManagementService {
         }
 
         user.setName(name.trim());
+        // Username is not editable under SSO-only login; keep or repair existing value.
         user.setUsername(normalizedUsername);
         user.setEmailId(normalizedEmail);
         user.setMobileNumber(Long.valueOf(mobileNumber));

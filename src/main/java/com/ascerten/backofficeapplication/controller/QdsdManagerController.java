@@ -3,11 +3,13 @@ package com.ascerten.backofficeapplication.controller;
 
 import com.ascerten.backofficeapplication.dto.QdsdManagerResponse;
 import com.ascerten.backofficeapplication.dto.QdsdDetailsResponse;
+import com.ascerten.backofficeapplication.dto.QdsdHistoryEvent;
 import com.ascerten.backofficeapplication.dto.DownloadHistoryResponse;
 import com.ascerten.backofficeapplication.dto.SigningHistoryResponse;
 import com.ascerten.backofficeapplication.dto.ErrorLogResponse;
 import com.ascerten.backofficeapplication.dto.ActivityHistoryResponse;
 import com.ascerten.backofficeapplication.service.QdsdManagerService;
+import com.ascerten.backofficeapplication.util.PageSupport;
 import com.ascerten.backofficeapplication.util.PiiMasking;
 
 
@@ -119,7 +121,14 @@ public class QdsdManagerController {
                 .map(QdsdManagerResponse::getOrganization)
                 .filter(this::hasText)
                 .map(String::trim)
-                .distinct()
+                .collect(Collectors.toMap(
+                        value -> value.toLowerCase(Locale.ROOT),
+                        value -> value,
+                        (first, ignored) -> first,
+                        LinkedHashMap::new
+                ))
+                .values()
+                .stream()
                 .sorted(String.CASE_INSENSITIVE_ORDER)
                 .collect(Collectors.toList());
         String selectedOrganization = validateStatus(organization, organizationOptions);
@@ -166,7 +175,6 @@ public class QdsdManagerController {
         if (!searchTerm.isEmpty()) {
             qdsdList = qdsdList.stream()
                     .filter(qdsd -> contains(qdsd.getQdsdId(), searchTerm)
-                            || contains(qdsd.getSerialNumber(), searchTerm)
                             || contains(qdsd.getAssignedUser(), searchTerm)
                             || contains(qdsd.getOrganization(), searchTerm)
                             || contains(qdsd.getPairingStatus(), searchTerm)
@@ -265,7 +273,7 @@ public class QdsdManagerController {
         model.addAttribute("pageSize", pageSize);
         model.addAttribute("pageSizeOptions", PAGE_SIZE_OPTIONS);
 
-        model.addAttribute("searchTerm", search);
+        model.addAttribute("searchTerm", search == null ? "" : search.trim());
 
         // Preserve valid date input so the user can correct the range
         model.addAttribute("fromDate", parsedFromDate != null ? parsedFromDate.toString() : "");
@@ -294,6 +302,9 @@ public class QdsdManagerController {
     @GetMapping("/qdsdmanager/details/{id}")
     public String qdsdDetails(
             @PathVariable Long id,
+            @RequestParam(required = false) String hf,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size,
             HttpSession session,
             Model model) {
 
@@ -321,14 +332,153 @@ public class QdsdManagerController {
         // Fetch Activity History
         List<ActivityHistoryResponse> activityHistory = qdsdManagerService.getActivityHistory(id);
 
+        List<QdsdHistoryEvent> allEvents = buildHistoryEvents(
+                downloadHistory,
+                signingHistory,
+                errorLogs,
+                activityHistory
+        );
+        String historyFilter = normalizeHistoryFilter(hf);
+        List<QdsdHistoryEvent> filteredEvents = allEvents.stream()
+                .filter(event -> matchesHistoryFilter(event, historyFilter))
+                .collect(Collectors.toList());
+        int historyPageSize = PageSupport.parsePageSize(size);
+        PageSupport.PageResult<QdsdHistoryEvent> historyPage = PageSupport.page(
+                filteredEvents,
+                PageSupport.parsePage(page),
+                historyPageSize
+        );
+
         // Add data to JSP
         model.addAttribute("qdsdDetails", qdsdDetails);
         model.addAttribute("downloadHistory", downloadHistory);
         model.addAttribute("signingHistory", signingHistory);
         model.addAttribute("errorLogs", errorLogs);
         model.addAttribute("activityHistory", activityHistory);
+        model.addAttribute("historyEvents", historyPage.items());
+        model.addAttribute("historyFilter", historyFilter);
+        model.addAttribute("historyTotalRecords", historyPage.totalRecords());
+        model.addAttribute("historyCurrentPage", historyPage.page());
+        model.addAttribute("historyTotalPages", historyPage.totalPages());
+        model.addAttribute("historyPageSize", historyPage.size());
+        model.addAttribute("pageSizeOptions", PageSupport.PAGE_SIZE_OPTIONS);
 
         return "qdsdmanager-details";
+    }
+
+    private List<QdsdHistoryEvent> buildHistoryEvents(
+            List<DownloadHistoryResponse> downloadHistory,
+            List<SigningHistoryResponse> signingHistory,
+            List<ErrorLogResponse> errorLogs,
+            List<ActivityHistoryResponse> activityHistory) {
+
+        List<QdsdHistoryEvent> events = new ArrayList<>();
+        if (downloadHistory != null) {
+            for (DownloadHistoryResponse history : downloadHistory) {
+                boolean failed = looksFailed(history.status());
+                String detail = hasText(history.errorDetails())
+                        ? history.errorDetails()
+                        : (hasText(history.status()) ? history.status() : "Download recorded.");
+                String meta = joinMeta(history.downloadedBy(), history.caName(),
+                        history.attempt() == null ? null : "Attempt " + history.attempt());
+                events.add(new QdsdHistoryEvent(
+                        "download",
+                        failed,
+                        nullToEmpty(history.dateTime()),
+                        hasText(history.status()) ? history.status() : "DSC download",
+                        detail,
+                        meta
+                ));
+            }
+        }
+        if (signingHistory != null) {
+            for (SigningHistoryResponse history : signingHistory) {
+                boolean failed = looksFailed(history.status());
+                String detail = hasText(history.errorDetails())
+                        ? history.errorDetails()
+                        : (hasText(history.document()) ? history.document() : "Signing recorded.");
+                events.add(new QdsdHistoryEvent(
+                        "signing",
+                        failed,
+                        nullToEmpty(history.signedAt()),
+                        hasText(history.status()) ? history.status() : "Signing",
+                        detail,
+                        joinMeta(history.signedBy(), history.document())
+                ));
+            }
+        }
+        if (errorLogs != null) {
+            for (ErrorLogResponse error : errorLogs) {
+                events.add(new QdsdHistoryEvent(
+                        "error",
+                        true,
+                        nullToEmpty(error.dateTime()),
+                        hasText(error.status()) ? error.status() : "Error",
+                        hasText(error.hostDetails()) ? error.hostDetails() : "Not applicable",
+                        nullToEmpty(error.ipAddress())
+                ));
+            }
+        }
+        if (activityHistory != null) {
+            for (ActivityHistoryResponse activity : activityHistory) {
+                events.add(new QdsdHistoryEvent(
+                        "activity",
+                        false,
+                        nullToEmpty(activity.dateTime()),
+                        hasText(activity.activity()) ? activity.activity() : "Activity",
+                        hasText(activity.hostDetails()) ? activity.hostDetails() : "Not applicable",
+                        nullToEmpty(activity.ipAddress())
+                ));
+            }
+        }
+        return events;
+    }
+
+    private static String normalizeHistoryFilter(String hf) {
+        if (hf == null || hf.isBlank()) {
+            return "all";
+        }
+        String value = hf.trim().toLowerCase(Locale.ROOT);
+        if ("download".equals(value) || "signing".equals(value) || "error".equals(value)) {
+            return value;
+        }
+        return "all";
+    }
+
+    private static boolean matchesHistoryFilter(QdsdHistoryEvent event, String filter) {
+        if ("all".equals(filter)) {
+            return true;
+        }
+        if ("error".equals(filter)) {
+            return event.error() || "error".equals(event.kind());
+        }
+        return filter.equals(event.kind());
+    }
+
+    private static boolean looksFailed(String status) {
+        if (status == null) {
+            return false;
+        }
+        String lower = status.toLowerCase(Locale.ROOT);
+        return lower.contains("fail") || lower.contains("error");
+    }
+
+    private String joinMeta(String... parts) {
+        StringBuilder builder = new StringBuilder();
+        for (String part : parts) {
+            if (!hasText(part)) {
+                continue;
+            }
+            if (builder.length() > 0) {
+                builder.append(" · ");
+            }
+            builder.append(part.trim());
+        }
+        return builder.toString();
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
 

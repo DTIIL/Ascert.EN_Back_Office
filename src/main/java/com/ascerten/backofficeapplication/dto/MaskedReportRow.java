@@ -5,6 +5,8 @@ import com.ascerten.backofficeapplication.util.PiiMasking;
 /**
  * Report row with subscriber / requester names and emails masked for display.
  * Organization names, serial numbers, and Back Office user names stay unmasked.
+ * {@link #searchText()} keeps the raw values so table search stays case-insensitive
+ * and can match the full subscriber name or email.
  */
 public record MaskedReportRow(
         Long recordId,
@@ -22,7 +24,8 @@ public record MaskedReportRow(
         String documentName,
         String signingPlatform,
         String signedDate,
-        String failureReason
+        String failureReason,
+        String searchText
 ) implements ReportRowProjection {
 
     public static MaskedReportRow from(ReportRowProjection row) {
@@ -47,8 +50,32 @@ public record MaskedReportRow(
                 row.getDocumentName(),
                 row.getSigningPlatform(),
                 row.getSignedDate(),
-                row.getFailureReason()
+                row.getFailureReason(),
+                buildSearchText(row)
         );
+    }
+
+    private static String buildSearchText(ReportRowProjection row) {
+        return String.join(
+                " ",
+                nullToEmpty(row.getQdsdId()),
+                nullToEmpty(row.getDeviceId()),
+                nullToEmpty(row.getDeviceModel()),
+                nullToEmpty(row.getSubscriberName()),
+                nullToEmpty(row.getOrganization()),
+                nullToEmpty(row.getActionName()),
+                nullToEmpty(row.getStatus()),
+                nullToEmpty(row.getSerialNumber()),
+                nullToEmpty(row.getCertificateType()),
+                nullToEmpty(row.getTransactionId()),
+                nullToEmpty(row.getDocumentName()),
+                nullToEmpty(row.getSigningPlatform()),
+                nullToEmpty(row.getFailureReason())
+        ).trim().replaceAll("\\s+", " ");
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value.trim();
     }
 
     private static String maskOrganizationOrEmail(String value) {

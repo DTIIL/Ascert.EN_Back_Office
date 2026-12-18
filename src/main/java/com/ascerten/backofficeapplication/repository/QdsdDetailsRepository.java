@@ -61,40 +61,110 @@ public interface QdsdDetailsRepository
 
     // QDSD Usage / Audit Report — historical actions.
     // Device ID only from the action's own mobile/pairing (never current QDSD phone).
+    // Signing Approval Expired often updates qdsd_signing_details.status = 25 without
+    // a matching action-log row; include those so expiry appears after Approval Requested.
     @Query(value = """
         SELECT
-            al.id AS "recordId",
-            qd.qdsd_id AS "qdsdId",
-            md.device_id AS "deviceId",
-            md.device_model AS "deviceModel",
-            """
-            + PairingActivityLabel.REPORT
-            + """
-             AS "actionName",
-            TO_CHAR(
-                al.created_date AT TIME ZONE 'Asia/Kolkata',
-                'DD Mon YYYY, HH12:MI AM'
-            ) AS "eventDate",
-            NULL::varchar AS "status",
-            NULL::varchar AS "subscriberName",
-            NULL::varchar AS "organization",
-            NULL::varchar AS "serialNumber",
-            NULL::varchar AS "certificateType",
-            NULL::varchar AS "transactionId",
-            NULL::varchar AS "documentName",
-            NULL::varchar AS "signingPlatform",
-            NULL::varchar AS "signedDate",
-            NULL::varchar AS "failureReason"
-        FROM public.qdsd_action_log al
-        JOIN public.master_qdsd_action mqa
-            ON al.action_id = mqa.id
-        LEFT JOIN public.qdsd_details qd
-            ON al.qdsd_id = qd.id
-        LEFT JOIN public.qdsd_pairing p
-            ON p.id = al.pairing_id
-        LEFT JOIN public.mobile_device_details md
-            ON md.id = COALESCE(al.mobile_device_id, p.mobile_device_id)
-        ORDER BY al.created_date DESC
+            usage."recordId",
+            usage."qdsdId",
+            usage."deviceId",
+            usage."deviceModel",
+            usage."actionName",
+            usage."eventDate",
+            usage."status",
+            usage."subscriberName",
+            usage."organization",
+            usage."serialNumber",
+            usage."certificateType",
+            usage."transactionId",
+            usage."documentName",
+            usage."signingPlatform",
+            usage."signedDate",
+            usage."failureReason"
+        FROM (
+            SELECT
+                al.id AS "recordId",
+                qd.qdsd_id AS "qdsdId",
+                md.device_id AS "deviceId",
+                md.device_model AS "deviceModel",
+                """
+                + PairingActivityLabel.REPORT
+                + """
+                 AS "actionName",
+                TO_CHAR(
+                    al.created_date AT TIME ZONE 'Asia/Kolkata',
+                    'DD Mon YYYY, HH12:MI AM'
+                ) AS "eventDate",
+                NULL::varchar AS "status",
+                NULL::varchar AS "subscriberName",
+                NULL::varchar AS "organization",
+                NULL::varchar AS "serialNumber",
+                NULL::varchar AS "certificateType",
+                NULL::varchar AS "transactionId",
+                NULL::varchar AS "documentName",
+                NULL::varchar AS "signingPlatform",
+                NULL::varchar AS "signedDate",
+                NULL::varchar AS "failureReason",
+                al.created_date AS sort_date
+            FROM public.qdsd_action_log al
+            JOIN public.master_qdsd_action mqa
+                ON al.action_id = mqa.id
+            LEFT JOIN public.qdsd_details qd
+                ON al.qdsd_id = qd.id
+            LEFT JOIN public.qdsd_pairing p
+                ON p.id = al.pairing_id
+            LEFT JOIN public.mobile_device_details md
+                ON md.id = COALESCE(al.mobile_device_id, p.mobile_device_id)
+
+            UNION ALL
+
+            SELECT
+                qs.id AS "recordId",
+                qd.qdsd_id AS "qdsdId",
+                md.device_id AS "deviceId",
+                md.device_model AS "deviceModel",
+                'Signing Approval Expired'::varchar AS "actionName",
+                TO_CHAR(
+                    COALESCE(qs.updated_date, qs.expires_at, qs.created_date)
+                        AT TIME ZONE 'Asia/Kolkata',
+                    'DD Mon YYYY, HH12:MI AM'
+                ) AS "eventDate",
+                NULL::varchar AS "status",
+                qs.requester_name AS "subscriberName",
+                COALESCE(NULLIF(BTRIM(qs.organization), ''), sd.organization_name) AS "organization",
+                NULL::varchar AS "serialNumber",
+                NULL::varchar AS "certificateType",
+                qs.transaction_id AS "transactionId",
+                qs.doc_name AS "documentName",
+                qs.signing_platform AS "signingPlatform",
+                NULL::varchar AS "signedDate",
+                NULL::varchar AS "failureReason",
+                COALESCE(qs.updated_date, qs.expires_at, qs.created_date) AS sort_date
+            FROM public.qdsd_signing_details qs
+            JOIN public.qdsd_details qd
+                ON qs.qdsd_id = qd.id
+            LEFT JOIN public.qdsd_pairing p
+                ON p.id = qs.pairing_id
+            LEFT JOIN public.mobile_device_details md
+                ON md.id = p.mobile_device_id
+            LEFT JOIN public.subscriber_details sd
+                ON sd.id = md.subscriber_id
+            WHERE qs.status = 25
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM public.qdsd_action_log al
+                  JOIN public.master_qdsd_action mqa
+                      ON mqa.id = al.action_id
+                  WHERE al.qdsd_id = qs.qdsd_id
+                    AND al.transaction_id IS NOT NULL
+                    AND al.transaction_id = qs.transaction_id
+                    AND mqa.action_name IN (
+                        'Signing Approval Expired',
+                        'Signing Request Expired'
+                    )
+              )
+        ) usage
+        ORDER BY usage.sort_date DESC
         """, nativeQuery = true)
     List<ReportRowProjection> findQdsdUsageReport();
 
@@ -193,7 +263,8 @@ public interface QdsdDetailsRepository
                     WHEN mqa.action_name IN (
                         'Signing Declined',
                         'Signing Failed',
-                        'Signing Approval Expired'
+                        'Signing Approval Expired',
+                        'Signing Request Expired'
                     ) THEN COALESCE(
                         NULLIF(BTRIM(qs.failure_reason), ''),
                         NULLIF(BTRIM(qs.approval_remarks), '')
@@ -237,7 +308,8 @@ public interface QdsdDetailsRepository
         ) qs ON mqa.action_name IN (
             'Signing Declined',
             'Signing Failed',
-            'Signing Approval Expired'
+            'Signing Approval Expired',
+            'Signing Request Expired'
         )
         LEFT JOIN LATERAL (
             SELECT NULLIF(
@@ -283,7 +355,8 @@ public interface QdsdDetailsRepository
             'DSC Removal Expired',
             'Signing Declined',
             'Signing Failed',
-            'Signing Approval Expired'
+            'Signing Approval Expired',
+            'Signing Request Expired'
         )
 
         UNION ALL
@@ -355,11 +428,14 @@ public interface QdsdDetailsRepository
               WHERE al.qdsd_id = qs.qdsd_id
                 AND al.transaction_id IS NOT NULL
                 AND al.transaction_id = qs.transaction_id
-                AND mqa.action_name = CASE qs.status
-                    WHEN 21 THEN 'Signing Declined'
-                    WHEN 24 THEN 'Signing Failed'
-                    WHEN 25 THEN 'Signing Approval Expired'
-                END
+                AND (
+                    (qs.status = 21 AND mqa.action_name = 'Signing Declined')
+                    OR (qs.status = 24 AND mqa.action_name = 'Signing Failed')
+                    OR (qs.status = 25 AND mqa.action_name IN (
+                        'Signing Approval Expired',
+                        'Signing Request Expired'
+                    ))
+                )
           )
         ORDER BY sort_date DESC
         """, nativeQuery = true)

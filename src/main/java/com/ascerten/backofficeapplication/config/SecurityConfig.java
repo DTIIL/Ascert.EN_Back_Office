@@ -44,10 +44,8 @@ public class SecurityConfig {
         this.loginAuditService = loginAuditService;
     }
 
-    // SecurityContext storage using HTTP session
     @Bean
     public SecurityContextRepository securityContextRepository() {
-
         return new HttpSessionSecurityContextRepository();
     }
 
@@ -70,24 +68,18 @@ public class SecurityConfig {
             throws Exception {
 
         http
-
-                // Configure SecurityContext persistence
                 .securityContext(context ->
                         context.securityContextRepository(
                                 securityContextRepository()
                         )
                 )
 
-                // Authorization rules
                 .authorizeHttpRequests(auth -> auth
-
-                        // Allow internal JSP forwards and error dispatches
                         .dispatcherTypeMatchers(
                                 DispatcherType.FORWARD,
                                 DispatcherType.ERROR
                         ).permitAll()
 
-                        // Public pages and static resources
                         .requestMatchers(
                                 "/",
                                 "/login",
@@ -102,13 +94,11 @@ public class SecurityConfig {
                                 "/sso/frontchannel-logout"
                         ).permitAll()
 
-                        // OAuth2 endpoints
                         .requestMatchers(
                                 "/oauth2/**",
                                 "/login/oauth2/**"
                         ).permitAll()
 
-                        // Protect all remaining requests
                         .anyRequest().authenticated()
                 )
 
@@ -123,7 +113,6 @@ public class SecurityConfig {
                 // Disable default Spring login form
                 .formLogin(form -> form.disable())
 
-                // Microsoft OAuth2 login
                 .oauth2Login(oauth2 -> oauth2
                         .loginPage("/login")
                         .authorizationEndpoint(authorization ->
@@ -137,10 +126,8 @@ public class SecurityConfig {
                         .failureHandler(ssoFailureHandler())
                 )
 
-                // Disable HTTP Basic
                 .httpBasic(basic -> basic.disable())
 
-                // Use our custom logout controller
                 .logout(logout -> logout.disable());
 
         return http.build();

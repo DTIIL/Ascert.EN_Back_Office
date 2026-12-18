@@ -8,7 +8,7 @@ public enum SigningStatus {
     STARTED(22, "Started"),
     SUCCESS(23, "Success"),
     FAILURE(24, "Failed"),
-    EXPIRED(25, "Expired"),
+    EXPIRED(25, "Signing Approval Expired"),
     COMPLETION_UNCONFIRMED(26, "Completion Unconfirmed");
 
     private final int code;

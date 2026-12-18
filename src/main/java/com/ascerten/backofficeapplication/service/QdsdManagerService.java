@@ -64,7 +64,7 @@ public class QdsdManagerService {
                     id,
                     qdsdId,
                     qdsdId,
-                    assignedUser,
+                    PiiMasking.name(assignedUser),
                     organization,
                     pairingStatus,
                     downloadStatus,

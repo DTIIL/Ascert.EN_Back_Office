@@ -102,8 +102,9 @@ public class AuthSessionInterceptor implements HandlerInterceptor {
         }
 
         // Same-browser Microsoft SSO: after idle gap, or after a POST, re-check
-        // on GET before serving the page.
-        if (requiresSilentSsoCheck(session, path, method)) {
+        // on GET before serving the page. Skip for XHR/fetch so live search
+        // can refresh the table without an OAuth round-trip stealing focus.
+        if (!isAjaxRequest(request) && requiresSilentSsoCheck(session, path, method)) {
             session.removeAttribute(SsoSessionAttributes.FORCE_CHECK_ON_NEXT_GET);
             String returnTo = path;
             String query = request.getQueryString();
@@ -233,6 +234,11 @@ public class AuthSessionInterceptor implements HandlerInterceptor {
                 || "PUT".equalsIgnoreCase(method)
                 || "PATCH".equalsIgnoreCase(method)
                 || "DELETE".equalsIgnoreCase(method);
+    }
+
+    private static boolean isAjaxRequest(HttpServletRequest request) {
+        String requestedWith = request.getHeader("X-Requested-With");
+        return requestedWith != null && "XMLHttpRequest".equalsIgnoreCase(requestedWith.trim());
     }
 
     private static boolean requiresSilentSsoCheck(

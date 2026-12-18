@@ -37,33 +37,45 @@
                 </header>
 
                 <div class="fp-chips" id="factoryChips">
-                    <button class="fp-chip is-on" type="button" data-value="">All</button>
-                    <button class="fp-chip" type="button" data-value="completed">Completed</button>
-                    <button class="fp-chip" type="button" data-value="in progress">In progress</button>
-                    <button class="fp-chip" type="button" data-value="pending">Pending</button>
-                    <button class="fp-chip" type="button" data-value="failed">Failed</button>
+                    <button class="fp-chip${empty selectedStatus ? ' is-on' : ''}" type="button" data-value="">All <c:out value="${statusCounts['all']}"/></button>
+                    <button class="fp-chip${selectedStatus eq 'completed' ? ' is-on' : ''}" type="button" data-value="completed">Completed <c:out value="${statusCounts['completed']}"/></button>
+                    <button class="fp-chip${selectedStatus eq 'in progress' ? ' is-on' : ''}" type="button" data-value="in progress">In progress <c:out value="${statusCounts['in progress']}"/></button>
+                    <button class="fp-chip${selectedStatus eq 'pending' ? ' is-on' : ''}" type="button" data-value="pending">Pending <c:out value="${statusCounts['pending']}"/></button>
+                    <button class="fp-chip${selectedStatus eq 'failed' ? ' is-on' : ''}" type="button" data-value="failed">Failed <c:out value="${statusCounts['failed']}"/></button>
                 </div>
 
-                <!-- Search -->
-                <div class="factory-toolbar fp-toolbar">
+                <form class="factory-toolbar fp-toolbar" id="factoryFilterForm"
+                      action="${pageContext.request.contextPath}/factoryprovising"
+                      method="get">
+
+                    <input type="hidden" name="status" id="factoryStatusField" value="<c:out value='${selectedStatus}'/>">
+                    <input type="hidden" name="size" value="<c:out value='${pageSize}'/>">
 
                     <label class="fp-search">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                         <input type="search"
                                id="searchInput"
+                               name="search"
+                               value="<c:out value='${searchTerm}'/>"
                                placeholder="Search serial number, SE ID or factory"
-                               aria-label="Search factory provisioning records">
+                               aria-label="Search factory provisioning records"
+                               autocomplete="off">
                     </label>
 
-                    <select id="factoryFilter" class="fp-select" aria-label="Factory">
+                    <select id="factoryFilter" name="factory" class="fp-select" aria-label="Factory">
                         <option value="">Factory</option>
+                        <c:forEach var="option" items="${factoryOptions}">
+                            <option value="<c:out value='${option}'/>" ${selectedFactory eq option ? 'selected' : ''}>
+                                <c:out value="${option}"/>
+                            </option>
+                        </c:forEach>
                     </select>
 
-                    <select id="stageFilter" class="fp-select" aria-label="Stage">
+                    <select id="stageFilter" name="stage" class="fp-select" aria-label="Stage">
                         <option value="">Stage</option>
-                        <option value="1">Build and identify</option>
-                        <option value="2">Register with the cloud</option>
-                        <option value="3">Personalise and lock</option>
+                        <option value="1" ${selectedStage eq '1' ? 'selected' : ''}>Build and identify</option>
+                        <option value="2" ${selectedStage eq '2' ? 'selected' : ''}>Register with the cloud</option>
+                        <option value="3" ${selectedStage eq '3' ? 'selected' : ''}>Personalise and lock</option>
                     </select>
 
                     <div class="fp-updated" id="updatedFilter">
@@ -73,27 +85,27 @@
                         <div class="fp-updated-panel" id="updatedPanel" hidden>
                             <label class="fp-date">
                                 <span>From</span>
-                                <input type="date" id="dateFrom" aria-label="Filter from date">
+                                <input type="date" id="dateFrom" name="fromDate" value="<c:out value='${fromDate}'/>" aria-label="Filter from date">
                             </label>
                             <label class="fp-date">
                                 <span>To</span>
-                                <input type="date" id="dateTo" aria-label="Filter to date">
+                                <input type="date" id="dateTo" name="toDate" value="<c:out value='${toDate}'/>" aria-label="Filter to date">
                             </label>
-                            <p id="dateRangeError" class="date-range-error" role="alert" hidden>
-                                From date cannot be later than To date.
+                            <p id="dateRangeError" class="date-range-error" role="alert" ${empty dateError ? 'hidden' : ''}>
+                                <c:out value="${empty dateError ? 'From date cannot be later than To date.' : dateError}"/>
                             </p>
-                            <button type="button" id="clearDates" class="factory-date-clear" hidden>Clear dates</button>
+                            <button type="button" id="clearDates" class="factory-date-clear" ${empty fromDate and empty toDate ? 'hidden' : ''}>Clear dates</button>
                         </div>
                     </div>
 
-                    <select id="factorySort" class="fp-select" aria-label="Sort">
-                        <option value="updated-desc">Sort: Last updated</option>
-                        <option value="device">Sort: Serial Number</option>
-                        <option value="factory">Sort: Factory</option>
-                        <option value="stage">Sort: Stage</option>
+                    <select id="factorySort" name="sort" class="fp-select" aria-label="Sort">
+                        <option value="updated-desc" ${selectedSort eq 'updated-desc' ? 'selected' : ''}>Sort: Last updated</option>
+                        <option value="device" ${selectedSort eq 'device' ? 'selected' : ''}>Sort: Serial Number</option>
+                        <option value="factory" ${selectedSort eq 'factory' ? 'selected' : ''}>Sort: Factory</option>
+                        <option value="stage" ${selectedSort eq 'stage' ? 'selected' : ''}>Sort: Stage</option>
                     </select>
 
-                </div>
+                </form>
 
                 <!-- Device Table -->
                 <div class="factory-table-card">
@@ -162,7 +174,9 @@
                                     </c:choose>
                                     <tr class="device-row"
                                         data-status="${chip}"
-                                        data-factory="${fn:toLowerCase(empty device.factoryId ? '' : device.factoryId)}"
+                                        data-factory="<c:out value='${device.factoryId}'/>"
+                                        data-device-id="<c:out value='${device.deviceId}'/>"
+                                        data-se-id="<c:out value='${device.secureElementId}'/>"
                                         data-stage="${stageNo}">
 
                                         <td>
@@ -213,33 +227,44 @@
 
                         </table>
 
-                        <!-- No Records Message -->
-                        <div id="emptyMessage"
-                             class="factory-empty"
-                             style="display:none;">
-
-                            No devices found.
-
+                        <c:if test="${empty devices}">
+                        <div id="emptyMessage" class="factory-empty">
+                            <c:choose>
+                                <c:when test="${not empty searchTerm or not empty selectedStatus or not empty selectedFactory or not empty selectedStage or not empty fromDate or not empty toDate}">
+                                    No devices match the current search or filters.
+                                </c:when>
+                                <c:otherwise>No devices found.</c:otherwise>
+                            </c:choose>
                         </div>
+                        </c:if>
 
                     </div>
 
+                    <c:if test="${totalRecords > 0}">
+                    <c:set var="pagerPages" value="${totalPages > 0 ? totalPages : 1}"/>
+                    <c:set var="rangeStart" value="${(currentPage - 1) * pageSize + 1}"/>
+                    <c:set var="rangeEnd" value="${currentPage * pageSize > totalRecords ? totalRecords : currentPage * pageSize}"/>
                     <div class="grid-pager users-pagination">
 
                         <div class="pagination-left">
                             <label class="pager-size" for="pageSize">Rows
                                 <select id="pageSize" class="grid-page-size">
-                                    <option value="10" selected>10</option>
-                                    <option value="25">25</option>
-                                    <option value="50">50</option>
+                                    <c:forEach var="sizeOption" items="${pageSizeOptions}">
+                                        <option value="${sizeOption}" ${sizeOption == pageSize ? 'selected' : ''}>${sizeOption}</option>
+                                    </c:forEach>
                                 </select>
                             </label>
-                            <span class="grid-pager-info" id="paginationInfo">Showing 0 of 0 records</span>
+                            <span class="grid-pager-info" id="paginationInfo">
+                                Showing <c:out value="${rangeStart}"/>–<c:out value="${rangeEnd}"/> of <c:out value="${totalRecords}"/> records
+                            </span>
                         </div>
 
-                        <nav class="page-nav" id="pageNav" aria-label="Pagination"></nav>
+                        <nav class="page-nav" id="pageNav" aria-label="Pagination"
+                             data-current="${currentPage}"
+                             data-total="${pagerPages}"></nav>
 
                     </div>
+                    </c:if>
 
                 </div>
 
@@ -248,6 +273,7 @@
         </main>
 </section>
 
+<script src="${pageContext.request.contextPath}/js/ui-persist.js"></script>
 <script src="${pageContext.request.contextPath}/js/table-pager.js"></script>
 <script>
 
@@ -301,197 +327,169 @@ function parseEpochDate(rawDate) {
     return isNaN(date.getTime()) ? null : date;
 }
 
-// Search and Pagination
+// Server-side filters + pagination
 (function () {
 
+    const filterForm = document.getElementById("factoryFilterForm");
     const searchInput = document.getElementById("searchInput");
+    const statusField = document.getElementById("factoryStatusField");
     const stageFilter = document.getElementById("stageFilter");
     const factorySort = document.getElementById("factorySort");
+    const factoryFilter = document.getElementById("factoryFilter");
     const dateFromInput = document.getElementById("dateFrom");
     const dateToInput = document.getElementById("dateTo");
     const clearDatesButton = document.getElementById("clearDates");
-    const dateRangeError = document.getElementById("dateRangeError");
     const updatedToggle = document.getElementById("updatedToggle");
     const updatedPanel = document.getElementById("updatedPanel");
     const updatedLabel = document.getElementById("updatedLabel");
     const updatedFilter = document.getElementById("updatedFilter");
-    const tableBody = document.getElementById("deviceTableBody");
-    let selectedStatus = "";
+    let searchTimer = null;
+    let searchRequestId = 0;
+    let lastSearchedValue = searchInput ? searchInput.value : "";
 
-    const rows = Array.from(
-        document.querySelectorAll(".device-row")
-    );
-
-    const pageSizeSelect = document.getElementById("pageSize");
-    const paginationInfo = document.getElementById("paginationInfo");
-    const pageNav = document.getElementById("pageNav");
-
-    const emptyMessage = document.getElementById("emptyMessage");
-
-    let currentPage = 1;
-    let pageSize = 10;
-
-    let filteredRows = [...rows];
-
-    function renderTable() {
-
-        const totalRecords = filteredRows.length;
-        const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize) || 1);
-
-        currentPage = Math.min(Math.max(currentPage, 1), totalPages);
-
-        rows.forEach(function(row) {
-            row.style.display = "none";
-        });
-
-        const startIndex = (currentPage - 1) * pageSize;
-
-        const endIndex = Math.min(
-            startIndex + pageSize,
-            totalRecords
-        );
-
-        filteredRows.forEach(function(row) {
-            tableBody.appendChild(row);
-        });
-
-        filteredRows.slice(startIndex, endIndex).forEach(function(row) {
-            row.style.display = "";
-        });
-
-        emptyMessage.style.display =
-            totalRecords === 0 ? "block" : "none";
-        emptyMessage.textContent = rows.length === 0
-            ? "No devices found."
-            : "No devices match the current search or filters.";
-
-        paginationInfo.textContent = window.TablePager.showing(
-            totalRecords === 0 ? 0 : startIndex + 1,
-            endIndex,
-            totalRecords
-        );
-        window.TablePager.render(pageNav, currentPage, totalRecords === 0 ? 1 : totalPages, function (page) {
-            currentPage = page;
-            renderTable();
-        });
-    }
-
-    // Convert the record timestamp (epoch milliseconds) to YYYY-MM-DD in India time.
-    function getIndiaDateKey(rawDate) {
-        const date = parseEpochDate(rawDate);
-        if (!date) return "";
-        const parts = new Intl.DateTimeFormat("en-CA", {
-            year: "numeric", month: "2-digit", day: "2-digit",
-            timeZone: "Asia/Kolkata"
-        }).formatToParts(date);
-        const year = parts.find(part => part.type === "year").value;
-        const month = parts.find(part => part.type === "month").value;
-        const day = parts.find(part => part.type === "day").value;
-        return year + "-" + month + "-" + day;
-    }
-
-    // Search, Status, and Date Filters
-    function filterDevices() {
-
-        const searchValue = searchInput.value.toLowerCase().trim();
-        let fromDate = dateFromInput.value;
-        let toDate = dateToInput.value;
-
-        const invalidRange = fromDate !== "" && toDate !== "" && fromDate > toDate;
-        dateRangeError.hidden = !invalidRange;
-
-        if (invalidRange) {
-            fromDate = "";
-            toDate = "";
+    function buildFactoryUrl(overrides) {
+        const action = filterForm.getAttribute("action") || window.location.pathname;
+        const url = new URL(action, window.location.origin);
+        const params = new URLSearchParams(new FormData(filterForm));
+        if (overrides) {
+            Object.keys(overrides).forEach(function(key) {
+                const value = overrides[key];
+                if (value === null || value === undefined || value === "") {
+                    params.delete(key);
+                } else {
+                    params.set(key, String(value));
+                }
+            });
         }
-
-        filteredRows = rows.filter(function(row) {
-
-            const searchText = Array.from(row.cells)
-                .filter(cell => !cell.classList.contains("factory-unavailable"))
-                .map(cell => cell.innerText)
-                .join(" ")
-                .toLowerCase();
-
-            const matchesSearch = searchText.includes(searchValue);
-
-            const rowStatus = (row.getAttribute("data-status") || "").trim().toLowerCase();
-            const rowFactory = (row.getAttribute("data-factory") || "").trim().toLowerCase();
-            const rowStage = (row.getAttribute("data-stage") || "").trim().toLowerCase();
-            const factoryFilter = document.getElementById("factoryFilter");
-
-            const matchesStatus =
-                selectedStatus === "" || rowStatus === selectedStatus;
-            const matchesFactory = !factoryFilter || factoryFilter.value === "" || rowFactory === factoryFilter.value;
-            const matchesStage = !stageFilter || stageFilter.value === "" || rowStage === stageFilter.value;
-
-            const dateElement = row.querySelector(".device-last-updated");
-            const rowDate = getIndiaDateKey(dateElement ? dateElement.getAttribute("data-date") : "");
-            const matchesFromDate = fromDate === "" || (rowDate !== "" && rowDate >= fromDate);
-            const matchesToDate = toDate === "" || (rowDate !== "" && rowDate <= toDate);
-
-            return matchesSearch && matchesStatus && matchesFactory && matchesStage && matchesFromDate && matchesToDate;
-        });
-
-        const sortMode = factorySort ? factorySort.value : "updated-desc";
-        filteredRows.sort(function(a, b) {
-            if (sortMode === "device") {
-                return a.cells[0].innerText.localeCompare(b.cells[0].innerText);
-            }
-            if (sortMode === "factory") {
-                return a.cells[1].innerText.localeCompare(b.cells[1].innerText);
-            }
-            if (sortMode === "stage") {
-                return (a.getAttribute("data-stage") || "").localeCompare(b.getAttribute("data-stage") || "");
-            }
-            const aDate = Number((a.querySelector(".device-last-updated") || {}).getAttribute ? a.querySelector(".device-last-updated").getAttribute("data-date") : 0) || 0;
-            const bDate = Number((b.querySelector(".device-last-updated") || {}).getAttribute ? b.querySelector(".device-last-updated").getAttribute("data-date") : 0) || 0;
-            return bDate - aDate;
-        });
-
-        currentPage = 1;
-        renderTable();
+        url.search = params.toString();
+        return url;
     }
 
-    function syncFactoryChips() {
-        const value = selectedStatus;
+    function navigate(overrides) {
+        window.location.href = buildFactoryUrl(overrides).toString();
+    }
+
+    function bindPager() {
+        const pageNav = document.getElementById("pageNav");
+        if (!pageNav || !window.TablePager) {
+            return;
+        }
+        window.TablePager.render(
+            pageNav,
+            Number(pageNav.dataset.current) || 1,
+            Number(pageNav.dataset.total) || 1,
+            function (page) {
+                navigate({ page: String(page) });
+            }
+        );
+    }
+
+    function bindPageSize() {
+        const pageSizeSelect = document.getElementById("pageSize");
+        if (!pageSizeSelect) {
+            return;
+        }
+        pageSizeSelect.onchange = function() {
+            const sizeField = filterForm.querySelector('input[name="size"]');
+            if (sizeField) {
+                sizeField.value = this.value;
+            }
+            navigate({ size: this.value, page: "1" });
+        };
+    }
+
+    function formatDates() {
+        document.querySelectorAll(".device-last-updated").forEach(function(element) {
+            const date = parseEpochDate(element.getAttribute("data-date"));
+            if (!date) {
+                return;
+            }
+            element.textContent = formatIndiaDateTime(date);
+        });
+    }
+
+    function restoreSearchFocus() {
+        if (!searchInput) {
+            return;
+        }
+        searchInput.focus();
+        try {
+            const end = searchInput.value.length;
+            searchInput.setSelectionRange(end, end);
+        } catch (e) {
+            // ignore
+        }
+    }
+
+    function refreshFactoryResults(searchValue) {
+        const requestId = ++searchRequestId;
+        const url = buildFactoryUrl({
+            search: searchValue == null ? "" : searchValue,
+            page: "1"
+        });
+        return fetch(url.toString(), {
+            credentials: "same-origin",
+            headers: {
+                "X-Requested-With": "XMLHttpRequest",
+                "Accept": "text/html"
+            }
+        }).then(function(response) {
+            if (requestId !== searchRequestId) {
+                return null;
+            }
+            if (response.redirected && /\/login(\?|$)/i.test(response.url)) {
+                window.location.href = response.url;
+                return null;
+            }
+            if (!response.ok) {
+                throw new Error("Factory search failed");
+            }
+            return response.text();
+        }).then(function(html) {
+            if (html == null || requestId !== searchRequestId) {
+                return;
+            }
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            const newChips = doc.querySelector("#factoryChips");
+            const currentChips = document.querySelector("#factoryChips");
+            if (newChips && currentChips) {
+                currentChips.replaceWith(newChips);
+                bindChips();
+            }
+            const newCard = doc.querySelector(".factory-table-card");
+            const currentCard = document.querySelector(".factory-table-card");
+            if (!newCard || !currentCard) {
+                window.location.href = url.toString();
+                return;
+            }
+            currentCard.replaceWith(newCard);
+            lastSearchedValue = searchValue == null ? "" : searchValue;
+            history.replaceState(null, "", url.pathname + url.search);
+            bindPageSize();
+            bindPager();
+            formatDates();
+            restoreSearchFocus();
+        }).catch(function() {
+            if (requestId === searchRequestId) {
+                filterForm.submit();
+            }
+        });
+    }
+
+    function bindChips() {
         document.querySelectorAll("#factoryChips .fp-chip").forEach(function(chip) {
-            chip.classList.toggle("is-on", chip.getAttribute("data-value") === value);
+            chip.onclick = function() {
+                const value = chip.getAttribute("data-value") || "";
+                if (statusField) {
+                    statusField.value = value;
+                }
+                if (window.UiPersist) {
+                    window.UiPersist.set("status", value || null);
+                }
+                navigate({ status: value, page: "1" });
+            };
         });
     }
-
-    document.querySelectorAll("#factoryChips .fp-chip").forEach(function(chip) {
-        chip.addEventListener("click", function() {
-            selectedStatus = chip.getAttribute("data-value") || "";
-            syncFactoryChips();
-            filterDevices();
-        });
-    });
-
-    function fillSelect(select, values) {
-        if (!select) return;
-        Array.from(values).sort().forEach(function(value) {
-            const option = document.createElement("option");
-            option.value = value.toLowerCase();
-            option.textContent = value;
-            select.appendChild(option);
-        });
-        select.addEventListener("change", filterDevices);
-    }
-    fillSelect(document.getElementById("factoryFilter"), new Set(rows.map(function(row) {
-        return row.getAttribute("data-factory") || "";
-    }).filter(Boolean)));
-    if (stageFilter) stageFilter.addEventListener("change", filterDevices);
-    if (factorySort) factorySort.addEventListener("change", filterDevices);
-    document.querySelectorAll("#factoryChips .fp-chip").forEach(function(chip) {
-        const value = chip.getAttribute("data-value");
-        const count = value === "" ? rows.length : rows.filter(function(row) {
-            return (row.getAttribute("data-status") || "") === value;
-        }).length;
-        chip.appendChild(document.createTextNode(" " + count));
-    });
-
-    searchInput.addEventListener("input", filterDevices);
 
     function formatRangePart(iso) {
         if (!iso) return "";
@@ -530,6 +528,27 @@ function parseEpochDate(rawDate) {
         updatedToggle.setAttribute("aria-expanded", "false");
     }
 
+    bindChips();
+    bindPageSize();
+    bindPager();
+    updateUpdatedLabel();
+
+    if (factoryFilter) {
+        factoryFilter.addEventListener("change", function() {
+            navigate({ factory: factoryFilter.value, page: "1" });
+        });
+    }
+    if (stageFilter) {
+        stageFilter.addEventListener("change", function() {
+            navigate({ stage: stageFilter.value, page: "1" });
+        });
+    }
+    if (factorySort) {
+        factorySort.addEventListener("change", function() {
+            navigate({ sort: factorySort.value, page: "1" });
+        });
+    }
+
     updatedToggle.addEventListener("click", function(event) {
         event.stopPropagation();
         const open = updatedPanel.hidden;
@@ -545,40 +564,49 @@ function parseEpochDate(rawDate) {
 
     dateFromInput.addEventListener("change", function() {
         updateUpdatedLabel();
-        filterDevices();
+        clearDatesButton.hidden = dateFromInput.value === "" && dateToInput.value === "";
+        navigate({ fromDate: dateFromInput.value, toDate: dateToInput.value, page: "1" });
     });
     dateToInput.addEventListener("change", function() {
         updateUpdatedLabel();
-        filterDevices();
-    });
-
-    function updateClearDatesButton() {
         clearDatesButton.hidden = dateFromInput.value === "" && dateToInput.value === "";
-    }
-
-    dateFromInput.addEventListener("change", updateClearDatesButton);
-    dateToInput.addEventListener("change", updateClearDatesButton);
+        navigate({ fromDate: dateFromInput.value, toDate: dateToInput.value, page: "1" });
+    });
     clearDatesButton.addEventListener("click", function() {
         dateFromInput.value = "";
         dateToInput.value = "";
-        updateClearDatesButton();
+        clearDatesButton.hidden = true;
         updateUpdatedLabel();
-        filterDevices();
+        navigate({ fromDate: "", toDate: "", page: "1" });
     });
 
-    // Page size
-    pageSizeSelect.addEventListener("change", function() {
-
-        pageSize = Number(this.value);
-        currentPage = 1;
-
-        renderTable();
-    });
+    if (searchInput) {
+        searchInput.addEventListener("input", function() {
+            window.clearTimeout(searchTimer);
+            searchTimer = window.setTimeout(function() {
+                const nextValue = searchInput.value;
+                if (nextValue === lastSearchedValue) {
+                    return;
+                }
+                refreshFactoryResults(nextValue);
+            }, 350);
+        });
+        searchInput.addEventListener("keydown", function(event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                window.clearTimeout(searchTimer);
+                refreshFactoryResults(searchInput.value);
+            }
+        });
+    }
 
     const factoryExport = document.getElementById("factoryExport");
     if (factoryExport) {
         factoryExport.addEventListener("click", function() {
             const table = document.getElementById("deviceTable");
+            if (!table || !table.tHead || !table.tBodies[0]) {
+                return;
+            }
             const headers = Array.prototype.filter.call(table.tHead.rows[0].cells, function(cell) {
                 return !cell.hasAttribute("data-export-ignore") && cell.textContent.trim();
             }).map(function(cell) { return cell.textContent.trim(); });
@@ -586,7 +614,9 @@ function parseEpochDate(rawDate) {
             Array.prototype.forEach.call(table.tHead.rows[0].cells, function(cell, index) {
                 if (!cell.hasAttribute("data-export-ignore") && cell.textContent.trim()) indexes.push(index);
             });
-            const body = filteredRows.map(function(row) {
+            const body = Array.prototype.filter.call(table.tBodies[0].rows, function(row) {
+                return row.classList.contains("device-row");
+            }).map(function(row) {
                 return indexes.map(function(index) {
                     return row.cells[index] ? row.cells[index].innerText.replace(/\s+/g, " ").trim() : "";
                 });
@@ -609,9 +639,6 @@ function parseEpochDate(rawDate) {
             link.click();
         });
     }
-
-    // Initial rendering
-    renderTable();
 
 })();
 

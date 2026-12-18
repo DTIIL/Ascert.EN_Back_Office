@@ -1,11 +1,13 @@
 package com.ascerten.backofficeapplication.util;
 
 /**
- * Display labels for pairing activity.
+ * Display labels for pairing / signing activity.
  * Middleware cancel was stored as Pairing Declined. Registration status 3 is a
  * middleware cancel. Status 5 is a subscriber decline and stays Pairing Declined.
  * QDSD Paired written when the approval request is sent has no bind history yet,
  * so that row is shown as Pairing Approval Requested.
+ * Legacy master name "Signing Request Expired" is shown as
+ * "Signing Approval Expired" to match "Signing Approval Requested".
  * Display only; the stored action is not changed.
  */
 public final class PairingActivityLabel {
@@ -40,6 +42,8 @@ public final class PairingActivityLabel {
                       AND ABS(EXTRACT(EPOCH FROM (h.created_date - l.created_date))) <= 2
                  )
                 THEN 'Pairing Approval Requested'
+                WHEN a.action_name = 'Signing Request Expired'
+                THEN 'Signing Approval Expired'
                 ELSE a.action_name
             END
             """;
@@ -71,6 +75,8 @@ public final class PairingActivityLabel {
                       AND ABS(EXTRACT(EPOCH FROM (h.created_date - al.created_date))) <= 2
                  )
                 THEN 'Pairing Approval Requested'
+                WHEN mqa.action_name = 'Signing Request Expired'
+                THEN 'Signing Approval Expired'
                 ELSE mqa.action_name
             END
             """;

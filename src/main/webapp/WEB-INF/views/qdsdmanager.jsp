@@ -67,10 +67,13 @@
                             <path d="m20 20-3.5-3.5"/>
                         </svg>
                         <input type="search"
+                               id="qdsdSearch"
                                name="search"
                                value="<c:out value='${searchTerm}'/>"
                                placeholder="Search serial number or Subscriber"
-                               aria-label="Search QDSD records">
+                               aria-label="Search QDSD records"
+                               autocomplete="off"
+                               <c:if test="${not empty searchTerm}">autofocus</c:if>>
                         <button class="qdsd-search-clear" type="button" id="clearQdsdSearch"
                                 aria-label="Clear search" ${empty searchTerm ? 'hidden' : ''}>×</button>
                     </label>
@@ -286,54 +289,278 @@
 <script src="${pageContext.request.contextPath}/js/table-pager.js"></script>
 <script>
 
-    // User menu
     function toggleUserMenu() {
-
         const menu = document.getElementById("logoutMenu");
-
         menu.hidden = !menu.hidden;
     }
 
-    // Close user menu when clicking outside
     document.addEventListener("click", function(event) {
-
         const menu = document.getElementById("logoutMenu");
         const userMenu = document.querySelector(".user-menu");
-
-        if (!userMenu.contains(event.target)) {
+        if (userMenu && !userMenu.contains(event.target)) {
             menu.hidden = true;
         }
-
+        document.querySelectorAll(".qdsd-menu-panel").forEach(function(item) {
+            item.hidden = true;
+        });
+        document.querySelectorAll(".qdsd-more").forEach(function(item) {
+            item.setAttribute("aria-expanded", "false");
+        });
     });
 
-    const qdsdPageSize = document.getElementById("pageSize");
-    if (qdsdPageSize) {
-        qdsdPageSize.addEventListener("change", function() {
-            const params = new URLSearchParams(window.location.search);
-            params.set("size", this.value);
-            params.set("page", "1");
-            window.location.search = params.toString();
-        });
+    const qdsdFilterForm = document.querySelector(".qdsd-toolbar");
+    const qdsdSearch = document.getElementById("qdsdSearch")
+        || (qdsdFilterForm && qdsdFilterForm.querySelector('input[type="search"]'));
+    const clearSearch = document.getElementById("clearQdsdSearch");
+    let searchTimer = null;
+    let searchRequestId = 0;
+    let lastSearchedValue = qdsdSearch ? qdsdSearch.value : "";
+
+    function setHidden(name, value) {
+        const field = qdsdFilterForm.querySelector('input[name="' + name + '"]');
+        if (field) {
+            field.value = value;
+        }
     }
 
-    const qdsdPageNav = document.getElementById("pageNav");
-    if (qdsdPageNav && window.TablePager) {
+    function buildQdsdUrl(overrides) {
+        const action = qdsdFilterForm.getAttribute("action") || window.location.pathname;
+        const url = new URL(action, window.location.origin);
+        const params = new URLSearchParams(new FormData(qdsdFilterForm));
+        if (overrides) {
+            Object.keys(overrides).forEach(function(key) {
+                const value = overrides[key];
+                if (value === null || value === undefined || value === "") {
+                    params.delete(key);
+                } else {
+                    params.set(key, String(value));
+                }
+            });
+        }
+        url.search = params.toString();
+        return url;
+    }
+
+    function bindPageSize() {
+        const qdsdPageSize = document.getElementById("pageSize");
+        if (!qdsdPageSize) {
+            return;
+        }
+        qdsdPageSize.onchange = function() {
+            const sizeField = qdsdFilterForm.querySelector('input[name="size"]');
+            if (sizeField) {
+                sizeField.value = this.value;
+            }
+            window.location.href = buildQdsdUrl({ size: this.value, page: "1" }).toString();
+        };
+    }
+
+    function bindPager() {
+        const qdsdPageNav = document.getElementById("pageNav");
+        const qdsdPageSize = document.getElementById("pageSize");
+        if (!qdsdPageNav || !window.TablePager) {
+            return;
+        }
         window.TablePager.render(
             qdsdPageNav,
             Number(qdsdPageNav.dataset.current) || 1,
             Number(qdsdPageNav.dataset.total) || 1,
             function (page) {
-                const params = new URLSearchParams(window.location.search);
-                params.set("page", String(page));
-                if (qdsdPageSize) {
-                    params.set("size", qdsdPageSize.value);
-                }
-                window.location.search = params.toString();
+                const size = qdsdPageSize ? qdsdPageSize.value : undefined;
+                window.location.href = buildQdsdUrl({
+                    page: String(page),
+                    size: size
+                }).toString();
             }
         );
     }
 
-    const qdsdFilterForm = document.querySelector(".qdsd-toolbar");
+    function bindChips() {
+        document.querySelectorAll("#qdsdChips .qdsd-chip").forEach(function(chip) {
+            chip.onclick = function() {
+                const field = chip.getAttribute("data-field");
+                const value = chip.getAttribute("data-value") || "";
+                ["pairingStatus", "downloadStatus", "qdsdStatus"].forEach(function(name) {
+                    setHidden(name, name === field ? value : "");
+                });
+                qdsdFilterForm.submit();
+            };
+        });
+    }
+
+    function bindRowMenus() {
+        document.querySelectorAll(".qdsd-more").forEach(function(button) {
+            button.onclick = function(event) {
+                event.stopPropagation();
+                const panel = button.parentElement.querySelector(".qdsd-menu-panel");
+                const open = panel.hidden;
+                document.querySelectorAll(".qdsd-menu-panel").forEach(function(item) {
+                    item.hidden = true;
+                });
+                document.querySelectorAll(".qdsd-more").forEach(function(item) {
+                    item.setAttribute("aria-expanded", "false");
+                });
+                panel.hidden = !open;
+                button.setAttribute("aria-expanded", open ? "true" : "false");
+            };
+        });
+    }
+
+    function bindRowClicks() {
+        document.querySelectorAll("#qdsd-grid tbody tr.data-row").forEach(function(row) {
+            row.onclick = function(event) {
+                if (event.target.closest("a, button")) {
+                    return;
+                }
+                const link = row.querySelector("a.qdsd-view-link");
+                if (link) {
+                    window.location.href = link.href;
+                }
+            };
+        });
+    }
+
+    function bindGridInteractions() {
+        bindPageSize();
+        bindPager();
+        bindRowMenus();
+        bindRowClicks();
+    }
+
+    function updateClearFiltersLink(doc, searchValue) {
+        const toolbar = qdsdFilterForm;
+        if (!toolbar) {
+            return;
+        }
+        const existing = toolbar.querySelector("a.qdsd-clear");
+        const org = toolbar.querySelector('[name="organization"]');
+        const pairing = toolbar.querySelector('[name="pairingStatus"]');
+        const download = toolbar.querySelector('[name="downloadStatus"]');
+        const qdsdStatus = toolbar.querySelector('[name="qdsdStatus"]');
+        const fromDate = toolbar.querySelector('[name="fromDate"]');
+        const toDate = toolbar.querySelector('[name="toDate"]');
+        const filtersOn = !!(
+            (searchValue && searchValue.trim())
+            || (org && org.value)
+            || (pairing && pairing.value)
+            || (download && download.value)
+            || (qdsdStatus && qdsdStatus.value)
+            || (fromDate && fromDate.value)
+            || (toDate && toDate.value)
+        );
+        if (filtersOn && !existing) {
+            const fromDoc = doc && doc.querySelector("a.qdsd-clear");
+            const link = document.createElement("a");
+            link.className = "qdsd-clear";
+            link.href = fromDoc ? fromDoc.getAttribute("href") : (qdsdFilterForm.getAttribute("action") || "/qdsdmanager");
+            link.textContent = "Clear filters";
+            const sortLabel = toolbar.querySelector('select[name="sort"]');
+            if (sortLabel && sortLabel.closest("label")) {
+                toolbar.insertBefore(link, sortLabel.closest("label"));
+            } else {
+                toolbar.appendChild(link);
+            }
+        } else if (!filtersOn && existing) {
+            existing.remove();
+        }
+    }
+
+    function restoreSearchFocus() {
+        if (!qdsdSearch) {
+            return;
+        }
+        qdsdSearch.focus();
+        try {
+            const end = qdsdSearch.value.length;
+            qdsdSearch.setSelectionRange(end, end);
+        } catch (e) {
+            // ignore browsers that reject selection on type=search
+        }
+    }
+
+    function refreshQdsdResults(searchValue, options) {
+        const opts = options || {};
+        const keepFocus = opts.keepFocus !== false;
+        const requestId = ++searchRequestId;
+        const url = buildQdsdUrl({
+            search: searchValue == null ? "" : searchValue,
+            page: "1"
+        });
+
+        return fetch(url.toString(), {
+            credentials: "same-origin",
+            headers: {
+                "X-Requested-With": "XMLHttpRequest",
+                "Accept": "text/html"
+            }
+        }).then(function(response) {
+            if (requestId !== searchRequestId) {
+                return null;
+            }
+            if (response.redirected && /\/login(\?|$)/i.test(response.url)) {
+                window.location.href = response.url;
+                return null;
+            }
+            if (!response.ok) {
+                throw new Error("QDSD search failed");
+            }
+            return response.text();
+        }).then(function(html) {
+            if (html == null || requestId !== searchRequestId) {
+                return;
+            }
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            if (!doc.querySelector("#qdsd-grid")) {
+                window.location.href = url.toString();
+                return;
+            }
+
+            const newChips = doc.querySelector("#qdsdChips");
+            const currentChips = document.querySelector("#qdsdChips");
+            if (newChips && currentChips) {
+                currentChips.replaceWith(newChips);
+                bindChips();
+            }
+
+            const newGrid = doc.querySelector("#qdsd-grid");
+            const currentGrid = document.querySelector("#qdsd-grid");
+            if (newGrid && currentGrid) {
+                currentGrid.replaceWith(newGrid);
+                bindGridInteractions();
+            }
+
+            updateClearFiltersLink(doc, searchValue);
+            lastSearchedValue = searchValue == null ? "" : searchValue;
+            history.replaceState(null, "", url.pathname + url.search);
+
+            if (keepFocus) {
+                restoreSearchFocus();
+            }
+        }).catch(function() {
+            if (requestId !== searchRequestId) {
+                return;
+            }
+            // Fall back to a full navigation if fetch fails (e.g. SSO redirect).
+            qdsdFilterForm.submit();
+        });
+    }
+
+    function scheduleLiveSearch() {
+        if (!qdsdSearch) {
+            return;
+        }
+        if (clearSearch) {
+            clearSearch.hidden = !qdsdSearch.value.trim();
+        }
+        window.clearTimeout(searchTimer);
+        searchTimer = window.setTimeout(function() {
+            const nextValue = qdsdSearch.value;
+            if (nextValue === lastSearchedValue) {
+                return;
+            }
+            refreshQdsdResults(nextValue, { keepFocus: true });
+        }, 350);
+    }
 
     const clearDates = document.getElementById("clearQdsdDates");
     if (clearDates) {
@@ -350,64 +577,17 @@
         });
     });
 
-    function setHidden(name, value) {
-        const field = qdsdFilterForm.querySelector('input[name="' + name + '"]');
-        if (field) {
-            field.value = value;
-        }
-    }
+    bindChips();
+    bindGridInteractions();
 
-    document.querySelectorAll("#qdsdChips .qdsd-chip").forEach(function(chip) {
-        chip.addEventListener("click", function() {
-            const field = chip.getAttribute("data-field");
-            const value = chip.getAttribute("data-value") || "";
-            ["pairingStatus", "downloadStatus", "qdsdStatus"].forEach(function(name) {
-                setHidden(name, name === field ? value : "");
-            });
-            qdsdFilterForm.submit();
-        });
-    });
-
-    const clearSearch = document.getElementById("clearQdsdSearch");
     if (clearSearch) {
         clearSearch.addEventListener("click", function() {
-            qdsdFilterForm.querySelector('[name="search"]').value = "";
-            qdsdFilterForm.submit();
+            qdsdSearch.value = "";
+            clearSearch.hidden = true;
+            window.clearTimeout(searchTimer);
+            refreshQdsdResults("", { keepFocus: true });
         });
     }
-
-    document.querySelectorAll(".qdsd-more").forEach(function(button) {
-        button.addEventListener("click", function(event) {
-            event.stopPropagation();
-            const panel = button.parentElement.querySelector(".qdsd-menu-panel");
-            const open = panel.hidden;
-            document.querySelectorAll(".qdsd-menu-panel").forEach(function(item) {
-                item.hidden = true;
-            });
-            document.querySelectorAll(".qdsd-more").forEach(function(item) {
-                item.setAttribute("aria-expanded", "false");
-            });
-            panel.hidden = !open;
-            button.setAttribute("aria-expanded", open ? "true" : "false");
-        });
-    });
-    document.addEventListener("click", function() {
-        document.querySelectorAll(".qdsd-menu-panel").forEach(function(item) {
-            item.hidden = true;
-        });
-    });
-
-    document.querySelectorAll("#qdsd-grid tbody tr.data-row").forEach(function(row) {
-        row.addEventListener("click", function(event) {
-            if (event.target.closest("a, button")) {
-                return;
-            }
-            const link = row.querySelector("a.qdsd-view-link");
-            if (link) {
-                window.location.href = link.href;
-            }
-        });
-    });
 
     document.getElementById("qdsdExport").addEventListener("click", function() {
         const table = document.querySelector("#qdsd-grid table");
@@ -462,14 +642,20 @@
         link.remove();
     });
 
-    const qdsdSearch = qdsdFilterForm.querySelector('input[type="search"]');
-    let qdsdSearchTimer;
-    qdsdSearch.addEventListener("input", function() {
-        clearTimeout(qdsdSearchTimer);
-        qdsdSearchTimer = setTimeout(function() {
-            qdsdFilterForm.submit();
-        }, 400);
-    });
+    if (qdsdSearch) {
+        // Live search uses fetch; chips/org/date still do a normal form submit.
+        qdsdSearch.addEventListener("input", scheduleLiveSearch);
+        qdsdSearch.addEventListener("keydown", function(event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                window.clearTimeout(searchTimer);
+                refreshQdsdResults(qdsdSearch.value, { keepFocus: true });
+            }
+        });
+        if (document.activeElement === qdsdSearch) {
+            restoreSearchFocus();
+        }
+    }
 
 </script>
 
