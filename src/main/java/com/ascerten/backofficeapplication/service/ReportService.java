@@ -52,6 +52,14 @@ public class ReportService {
         return userRepository.findUserReport();
     }
 
+    public List<ReportRowProjection> getAuditReport() {
+        return maskRows(qdsdDetailsRepository.findAuditReport());
+    }
+
+    public List<ReportRowProjection> getFileDownloadReport() {
+        return maskRows(qdsdDetailsRepository.findFileDownloadReport());
+    }
+
     private static List<ReportRowProjection> maskRows(List<ReportRowProjection> rows) {
         return rows.stream()
                 .map(MaskedReportRow::from)

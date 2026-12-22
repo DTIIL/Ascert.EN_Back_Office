@@ -140,6 +140,10 @@ public class SsoSessionController {
                 || "/user/operator".equals(pathOnly)) {
             return "/user?showForm=true";
         }
+        if (pathOnly.startsWith("/qdsdmanager/details/")
+                && (pathOnly.endsWith("/suspend") || pathOnly.endsWith("/reactivate"))) {
+            return pathOnly.substring(0, pathOnly.lastIndexOf('/'));
+        }
         if ("/logout".equals(pathOnly)) {
             return "/dashboard";
         }

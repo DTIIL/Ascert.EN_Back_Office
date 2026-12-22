@@ -4,7 +4,8 @@ public record ErrorLogResponse(
         Long id,
         String dateTime,
         String status,
-        String ipAddress,
-        String hostDetails
+        String actor,
+        String file,
+        String errorDetails
 ) {
 }

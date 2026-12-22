@@ -4,7 +4,7 @@ import com.ascerten.backofficeapplication.util.PiiMasking;
 
 /**
  * Report row with subscriber / requester names and emails masked for display.
- * Organization names, serial numbers, and Back Office user names stay unmasked.
+ * Organization names, serial numbers, factory lots, and Back Office user names stay unmasked.
  * {@link #searchText()} keeps the raw values so table search stays case-insensitive
  * and can match the full subscriber name or email.
  */
@@ -25,6 +25,8 @@ public record MaskedReportRow(
         String signingPlatform,
         String signedDate,
         String failureReason,
+        String factory,
+        String actorName,
         String searchText
 ) implements ReportRowProjection {
 
@@ -51,6 +53,8 @@ public record MaskedReportRow(
                 row.getSigningPlatform(),
                 row.getSignedDate(),
                 row.getFailureReason(),
+                row.getFactory(),
+                row.getActorName(),
                 buildSearchText(row)
         );
     }
@@ -70,7 +74,9 @@ public record MaskedReportRow(
                 nullToEmpty(row.getTransactionId()),
                 nullToEmpty(row.getDocumentName()),
                 nullToEmpty(row.getSigningPlatform()),
-                nullToEmpty(row.getFailureReason())
+                nullToEmpty(row.getFailureReason()),
+                nullToEmpty(row.getFactory()),
+                nullToEmpty(row.getActorName())
         ).trim().replaceAll("\\s+", " ");
     }
 
@@ -163,5 +169,15 @@ public record MaskedReportRow(
     @Override
     public String getFailureReason() {
         return failureReason;
+    }
+
+    @Override
+    public String getFactory() {
+        return factory;
+    }
+
+    @Override
+    public String getActorName() {
+        return actorName;
     }
 }

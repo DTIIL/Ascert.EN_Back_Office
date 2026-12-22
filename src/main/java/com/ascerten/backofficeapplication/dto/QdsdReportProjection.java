@@ -72,4 +72,8 @@ public interface QdsdReportProjection {
     default String getSearchText() {
         return null;
     }
+
+    default String getFactory() {
+        return null;
+    }
 }

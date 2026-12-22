@@ -9,6 +9,9 @@ public record QdsdHistoryEvent(
         String when,
         String title,
         String detail,
-        String meta
+        String meta,
+        String actor,
+        String file,
+        String attempt
 ) {
 }

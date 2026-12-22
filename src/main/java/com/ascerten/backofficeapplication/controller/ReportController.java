@@ -313,7 +313,7 @@ public class ReportController {
                 "Audit report",
                 "Who did what, when — admin, system and Subscriber events.",
                 "audit",
-                reportService.getQdsdUsageReport(),
+                reportService.getAuditReport(),
                 filters(search, status, facet, stage, action, failTab, fromDate, toDate, sort, page, size),
                 null
         );
@@ -339,9 +339,9 @@ public class ReportController {
                 model,
                 session,
                 "File download report",
-                "Guides, certificates, firmware packages and report exports downloaded from the platform.",
+                "Subscriber SER file downloads with format, result and document.",
                 "files",
-                reportService.getDscDownloadReport(),
+                reportService.getFileDownloadReport(),
                 filters(search, status, facet, stage, action, failTab, fromDate, toDate, sort, page, size),
                 null
         );
@@ -395,7 +395,7 @@ public class ReportController {
 
         String searchTerm = params.search() == null ? "" : params.search().trim();
         boolean useStatus = switch (reportType) {
-            case "provisioning", "users", "device", "usage", "download", "signing" -> true;
+            case "provisioning", "users", "device", "download", "signing", "files" -> true;
             default -> false;
         };
         String selectedStatus = useStatus ? blankToNull(params.status()) : null;
@@ -493,17 +493,18 @@ public class ReportController {
                 String lifecycle = nullToEmpty(provisioning.getLifecycle());
                 String status = nullToEmpty(provisioning.getQdsdStatus());
                 String updated = nullToEmpty(provisioning.getLastUpdate());
+                String factory = nullToEmpty(provisioning.getFactory());
                 rows.add(new ReportViewRow(
                         provisioning,
-                        join(qdsdId, deviceId, model, lifecycle, status, updated),
+                        join(qdsdId, deviceId, model, factory, lifecycle, status, updated),
                         status,
-                        "",
+                        factory,
                         lifecycle,
                         "",
                         "",
                         updated,
                         qdsdId,
-                        List.of(block(qdsdId, deviceId), model, lifecycle, status, updated)
+                        List.of(qdsdId, model, factory, lifecycle, status, updated)
                 ));
                 continue;
             }
@@ -522,20 +523,24 @@ public class ReportController {
                 status = nullToEmpty(rawStatus);
             }
             String facet;
-            if ("usage".equals(reportType) || "signing".equals(reportType) || "audit".equals(reportType)) {
+            if ("usage".equals(reportType) || "signing".equals(reportType) || "files".equals(reportType)) {
                 facet = item.getSubscriberName();
-            } else if ("files".equals(reportType)) {
-                facet = item.getCertificateType();
+            } else if ("audit".equals(reportType)) {
+                facet = displayActor(item);
             } else if ("users".equals(reportType)) {
                 facet = item.getActionName();
-            } else if ("provisioning".equals(reportType)) {
-                facet = "";
+            } else if ("download".equals(reportType)) {
+                facet = item.getOrganization();
+            } else if ("provisioning".equals(reportType)
+                    || "device".equals(reportType)
+                    || "failure".equals(reportType)) {
+                facet = item.getFactory();
             } else {
                 facet = item.getOrganization();
             }
             String stage = "";
             if ("files".equals(reportType)) {
-                stage = item.getOrganization();
+                stage = item.getCertificateType();
             } else if ("failure".equals(reportType)) {
                 stage = item.getActionName();
             }
@@ -565,6 +570,7 @@ public class ReportController {
                         maskedEmail,
                         item.getActionName(),
                         item.getStatus(),
+                        item.getSignedDate(),
                         filterDate
                 );
             } else if (item instanceof MaskedReportRow masked) {
@@ -578,7 +584,9 @@ public class ReportController {
                         item.getFailureReason(), filterDate
                 );
             }
-            String name = hasText(item.getSubscriberName())
+            String name = "audit".equals(reportType)
+                    ? displayActor(item)
+                    : hasText(item.getSubscriberName())
                     ? item.getSubscriberName().trim()
                     : nullToEmpty(item.getQdsdId());
             rows.add(new ReportViewRow(
@@ -609,43 +617,73 @@ public class ReportController {
                         ? PiiMasking.email(organization)
                         : organization;
                 yield List.of(
-                        block(item.getSubscriberName(), email),
+                        nullToEmpty(item.getSubscriberName()),
+                        nullToEmpty(email),
                         nullToEmpty(item.getActionName()),
                         nullToEmpty(item.getStatus()),
-                        nullToEmpty(item.getEventDate())
+                        nullToEmpty(item.getEventDate()),
+                        nullToEmpty(item.getSignedDate())
                 );
             }
-            case "usage", "audit" -> List.of(
-                    block(item.getQdsdId(), item.getDeviceId()),
+            case "usage" -> List.of(
+                    nullToEmpty(item.getQdsdId()),
+                    nullToEmpty(item.getSubscriberName()),
                     nullToEmpty(item.getActionName()),
                     nullToEmpty(item.getEventDate())
             );
+            case "audit" -> List.of(
+                    displayActor(item),
+                    nullToEmpty(item.getActionName()),
+                    nullToEmpty(item.getQdsdId()),
+                    nullToEmpty(item.getEventDate()),
+                    nullToEmpty(item.getFailureReason())
+            );
             case "device" -> List.of(
-                    block(item.getDeviceId(), item.getDeviceModel()),
+                    nullToEmpty(item.getDeviceId()),
+                    nullToEmpty(item.getDeviceModel()),
                     nullToEmpty(item.getQdsdId()),
                     nullToEmpty(item.getSubscriberName()),
                     nullToEmpty(item.getOrganization()),
+                    nullToEmpty(item.getFactory()),
                     nullToEmpty(item.getStatus()),
                     nullToEmpty(item.getEventDate())
             );
             case "failure" -> List.of(
-                    block(item.getQdsdId(), hasText(item.getDeviceModel())
-                            ? item.getDeviceModel()
-                            : item.getDeviceId()),
+                    nullToEmpty(item.getQdsdId()),
+                    nullToEmpty(item.getDeviceId()),
+                    nullToEmpty(item.getDeviceModel()),
                     nullToEmpty(item.getActionName()),
-                    nullToEmpty(item.getOrganization()),
+                    nullToEmpty(item.getFactory()),
                     nullToEmpty(item.getEventDate()),
                     nullToEmpty(item.getFailureReason())
             );
-            case "download", "files" -> List.of(
-                    block(item.getCertificateType(), item.getQdsdId(), item.getDeviceModel()),
+            case "download" -> List.of(
+                    nullToEmpty(item.getQdsdId()),
+                    nullToEmpty(item.getCertificateType()),
+                    nullToEmpty(item.getSerialNumber()),
+                    nullToEmpty(item.getDeviceModel()),
+                    nullToEmpty(item.getSubscriberName()),
+                    nullToEmpty(item.getOrganization()),
                     nullToEmpty(item.getStatus()),
-                    nullToEmpty(item.getEventDate())
+                    nullToEmpty(item.getEventDate()),
+                    nullToEmpty(item.getFailureReason())
+            );
+            case "files" -> List.of(
+                    nullToEmpty(item.getCertificateType()),
+                    nullToEmpty(item.getDocumentName()),
+                    nullToEmpty(item.getQdsdId()),
+                    nullToEmpty(item.getSubscriberName()),
+                    nullToEmpty(item.getStatus()),
+                    nullToEmpty(item.getEventDate()),
+                    nullToEmpty(item.getFailureReason())
             );
             case "signing" -> List.of(
-                    block(item.getTransactionId(), item.getQdsdId()),
-                    block(item.getDocumentName(), item.getSubscriberName()),
-                    block(signingShown, item.getSigningPlatform()),
+                    nullToEmpty(item.getQdsdId()),
+                    nullToEmpty(item.getTransactionId()),
+                    nullToEmpty(item.getDocumentName()),
+                    nullToEmpty(item.getSubscriberName()),
+                    nullToEmpty(item.getSigningPlatform()),
+                    signingShown,
                     nullToEmpty(item.getSignedDate()),
                     nullToEmpty(item.getFailureReason())
             );
@@ -844,16 +882,24 @@ public class ReportController {
     private static List<String> headersFor(String reportType) {
         return switch (reportType) {
             case "provisioning" -> List.of(
-                    "Serial Number", "Model", "Current stage", "Status", "Last updated");
-            case "users" -> List.of("User", "Role", "Status", "Created");
-            case "usage", "audit" -> List.of("Serial Number", "Action", "When");
+                    "Serial Number", "Model", "Factory", "Current stage", "Status", "Last updated");
+            case "users" -> List.of("User", "Email", "Role", "Status", "Created", "Last login");
+            case "usage" -> List.of("Serial Number", "Subscriber", "Action", "When");
+            case "audit" -> List.of("Actor", "Action", "Serial Number", "When", "Details");
             case "device" -> List.of(
-                    "Device", "Serial Number", "Assigned to", "Organisation", "State", "Created");
+                    "Device ID", "Model", "Serial Number", "Assigned to", "Organisation",
+                    "Factory", "State", "Created");
             case "failure" -> List.of(
-                    "Serial Number", "Failure type", "Factory", "Date", "Details");
-            case "download", "files" -> List.of("Download", "Status", "Attempted at");
+                    "Serial Number", "Device ID", "Model", "Failure type", "Factory", "Date", "Details");
+            case "download" -> List.of(
+                    "Serial Number", "Certificate type", "Certificate serial", "Device model",
+                    "Subscriber", "Certification Authority", "Status", "Attempted at", "Error details");
+            case "files" -> List.of(
+                    "File type", "Document Name", "Serial Number", "Subscriber",
+                    "Status", "Downloaded at", "Error details");
             case "signing" -> List.of(
-                    "Request", "Document Name", "Status", "Signed at", "Error details");
+                    "Serial Number", "Request ID", "Document Name", "Subscriber",
+                    "Signing platform", "Status", "Signed at", "Error details");
             default -> List.of();
         };
     }
@@ -864,20 +910,6 @@ public class ReportController {
             text = "'" + text;
         }
         return "\"" + text.replace("\"", "\"\"") + "\"";
-    }
-
-    private static String block(String... parts) {
-        StringBuilder builder = new StringBuilder();
-        for (String part : parts) {
-            if (!hasText(part)) {
-                continue;
-            }
-            if (builder.length() > 0) {
-                builder.append('\n');
-            }
-            builder.append(part.trim());
-        }
-        return builder.toString();
     }
 
     private static List<String> distinctValues(
@@ -921,6 +953,13 @@ public class ReportController {
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private static String displayActor(ReportRowProjection item) {
+        if (hasText(item.getSubscriberName())) {
+            return item.getSubscriberName().trim();
+        }
+        return nullToEmpty(item.getActorName());
     }
 
     private static String nullToEmpty(String value) {

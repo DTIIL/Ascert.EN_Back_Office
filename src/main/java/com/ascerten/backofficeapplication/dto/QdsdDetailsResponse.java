@@ -42,5 +42,6 @@ public record QdsdDetailsResponse(
         String keySlot,
         String keygenSeq,
         String downloadStatus,
-        String qdsdStatus
+        String qdsdStatus,
+        String lastUsed
 ) {}

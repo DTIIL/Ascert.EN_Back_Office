@@ -1,4 +1,3 @@
-
 package com.ascerten.backofficeapplication.dto;
 
 public interface ReportRowProjection {
@@ -19,4 +18,6 @@ public interface ReportRowProjection {
     String getSigningPlatform();
     String getSignedDate();
     String getFailureReason();
+    String getFactory();
+    String getActorName();
 }

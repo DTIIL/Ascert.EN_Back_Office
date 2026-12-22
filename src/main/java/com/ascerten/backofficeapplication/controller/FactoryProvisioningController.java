@@ -1,5 +1,6 @@
 package com.ascerten.backofficeapplication.controller;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
@@ -11,14 +12,21 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.ascerten.backofficeapplication.dto.FactoryLotRow;
 import com.ascerten.backofficeapplication.dto.FactoryProvisioningDeviceDTO;
+import com.ascerten.backofficeapplication.service.FactoryLotService;
 import com.ascerten.backofficeapplication.service.FactoryProvisioningService;
 import com.ascerten.backofficeapplication.util.PageSupport;
 
@@ -33,10 +41,13 @@ public class FactoryProvisioningController {
             List.of("completed", "in progress", "pending", "failed");
 
     private final FactoryProvisioningService factoryProvisioningService;
+    private final FactoryLotService factoryLotService;
 
     public FactoryProvisioningController(
-            FactoryProvisioningService factoryProvisioningService) {
+            FactoryProvisioningService factoryProvisioningService,
+            FactoryLotService factoryLotService) {
         this.factoryProvisioningService = factoryProvisioningService;
+        this.factoryLotService = factoryLotService;
     }
 
     @GetMapping
@@ -50,6 +61,7 @@ public class FactoryProvisioningController {
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) String page,
             @RequestParam(required = false) String size,
+            @RequestParam(required = false) String generatedLot,
             Model model,
             HttpSession session) {
 
@@ -134,8 +146,52 @@ public class FactoryProvisioningController {
         model.addAttribute("totalRecords", pageResult.totalRecords());
         model.addAttribute("pageSize", pageResult.size());
         model.addAttribute("pageSizeOptions", PageSupport.PAGE_SIZE_OPTIONS);
+        model.addAttribute("nextLotBatch", factoryLotService.nextBatchId());
+        model.addAttribute("latestLotBatch", factoryLotService.latestBatchId());
+        model.addAttribute("isViewer", isViewer(session));
+        addGeneratedLot(model, generatedLot, factoryLotService.latestBatchId());
 
         return "factory-provisioning";
+    }
+
+    @PostMapping("/lots")
+    public String generateLot(
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+
+        if (isViewer(session)) {
+            redirectAttributes.addFlashAttribute("error", "You have view-only access.");
+            return "redirect:/factoryprovising";
+        }
+
+        try {
+            List<FactoryLotRow> rows = factoryLotService.generateNextLot(readUserId(session));
+            String batchId = rows.get(0).batchId();
+            redirectAttributes.addFlashAttribute(
+                    "success",
+                    "Lot " + batchId + " generated with " + rows.size() + " serial numbers.");
+            return "redirect:/factoryprovising?generatedLot=" + batchId;
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            return "redirect:/factoryprovising";
+        }
+    }
+
+    @GetMapping("/lots/latest")
+    public Object downloadLatestLot(RedirectAttributes redirectAttributes) {
+        String batchId = factoryLotService.latestBatchId();
+        if (batchId == null) {
+            redirectAttributes.addFlashAttribute("error", "No generated lot is available to download.");
+            return "redirect:/factoryprovising";
+        }
+        return downloadLotFile(batchId, redirectAttributes);
+    }
+
+    @GetMapping("/lots/{batchId}")
+    public Object downloadLot(
+            @PathVariable String batchId,
+            RedirectAttributes redirectAttributes) {
+        return downloadLotFile(batchId, redirectAttributes);
     }
 
     @GetMapping("/{deviceId}")
@@ -196,8 +252,8 @@ public class FactoryProvisioningController {
         }
         String needle = searchTerm.toLowerCase(Locale.ROOT);
         return contains(device.deviceId(), needle)
-                || contains(device.secureElementId(), needle)
-                || contains(device.factoryId(), needle);
+                || contains(device.factoryId(), needle)
+                || contains(device.serialNumber(), needle);
     }
 
     private static boolean matchesDate(
@@ -315,5 +371,49 @@ public class FactoryProvisioningController {
 
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    private void addGeneratedLot(Model model, String generatedLot, String latestLotBatch) {
+        String batchId = generatedLot == null || generatedLot.isBlank()
+                ? latestLotBatch
+                : generatedLot.trim();
+        if (batchId == null || batchId.isBlank()) {
+            return;
+        }
+        try {
+            List<FactoryLotRow> rows = factoryLotService.getLot(batchId);
+            model.addAttribute("generatedLotBatch", batchId);
+            model.addAttribute("generatedLot", rows);
+        } catch (IllegalArgumentException exception) {
+            model.addAttribute("error", exception.getMessage());
+        }
+    }
+
+    private Object downloadLotFile(String batchId, RedirectAttributes redirectAttributes) {
+        try {
+            List<FactoryLotRow> rows = factoryLotService.getLot(batchId);
+            byte[] body = factoryLotService.toExcel(rows).getBytes(StandardCharsets.UTF_8);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            "attachment; filename=\"factory-lot-" + batchId + ".xls\"")
+                    .contentType(MediaType.parseMediaType("application/vnd.ms-excel"))
+                    .body(body);
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+            return "redirect:/factoryprovising";
+        }
+    }
+
+    private static boolean isViewer(HttpSession session) {
+        Object role = session.getAttribute("loggedInRoleName");
+        return role != null && role.toString().toLowerCase(Locale.ROOT).contains("viewer");
+    }
+
+    private static Long readUserId(HttpSession session) {
+        Object value = session.getAttribute("loggedInUserId");
+        if (value instanceof Number id) {
+            return id.longValue();
+        }
+        return null;
     }
 }

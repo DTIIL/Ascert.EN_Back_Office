@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=37">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=56">
 
 </head>
 
@@ -39,7 +39,7 @@
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>
                                     QDSD usage report
                                 </span>
-                                <span class="report-content">Operations, successes and failures per QDSD.<small>Filter by date, Subscriber, status · Excel</small></span>
+                                <span class="report-content">Operations, successes and failures per QDSD.<small>Filter by date, Subscriber · Excel</small></span>
                                 <span class="report-chevron" aria-hidden="true">›</span>
                             </a>
                             <a class="report-card" href="${pageContext.request.contextPath}/report/dsc-download">
@@ -118,7 +118,7 @@
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
                                     File download report
                                 </span>
-                                <span class="report-content">Guides, certificates, firmware and exports downloaded from the platform.<small>Filter by date, file type, user · Excel</small></span>
+                                <span class="report-content">Subscriber SER file downloads with format, result and document.<small>Filter by date, file type, Subscriber · Excel</small></span>
                                 <span class="report-chevron" aria-hidden="true">›</span>
                             </a>
                         </div>

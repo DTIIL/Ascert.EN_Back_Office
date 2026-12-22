@@ -1,7 +1,22 @@
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
-<nav class="sidenav" aria-label="Main">
+<script>
+    (function () {
+        try {
+            if (localStorage.getItem("sidenavCollapsed") === "1") {
+                document.documentElement.classList.add("sidenav-collapsed");
+            }
+        } catch (e) { /* storage unavailable: stay expanded */ }
+    })();
+</script>
+<nav class="sidenav" id="sidenav" aria-label="Main">
+
+    <button type="button" class="sidenav-toggle" id="sidenavToggle"
+            aria-controls="sidenav" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg>
+    </button>
 
     <div class="sidenav-brand">
+        <span class="sidenav-mark" aria-hidden="true">A</span>
         <span class="sidenav-logo">Ascert.en</span>
         <span class="sidenav-product">Back office</span>
     </div>
@@ -152,3 +167,40 @@
     </div>
 
 </nav>
+<script>
+    (function () {
+        var root = document.documentElement;
+        var toggle = document.getElementById("sidenavToggle");
+        var links = document.querySelectorAll("#sidenav .sidenav-link");
+
+        function sync() {
+            var collapsed = root.classList.contains("sidenav-collapsed");
+            var label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+            toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+            toggle.setAttribute("aria-label", label);
+            toggle.setAttribute("title", label);
+            links.forEach(function (link) {
+                var text = link.querySelector("span");
+                if (collapsed && text) {
+                    link.setAttribute("title", text.textContent.trim());
+                } else {
+                    link.removeAttribute("title");
+                }
+            });
+        }
+
+        toggle.addEventListener("click", function () {
+            var collapsed = root.classList.toggle("sidenav-collapsed");
+            try {
+                localStorage.setItem("sidenavCollapsed", collapsed ? "1" : "0");
+            } catch (e) { /* ignore */ }
+            sync();
+        });
+
+        sync();
+        // Enable the width animation only after the first paint, so a saved state doesn't animate on load.
+        requestAnimationFrame(function () {
+            root.classList.add("sidenav-ready");
+        });
+    })();
+</script>

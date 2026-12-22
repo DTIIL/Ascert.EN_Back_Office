@@ -20,7 +20,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 
 import java.time.LocalDate;
@@ -332,16 +334,14 @@ public class QdsdManagerController {
         // Fetch Activity History
         List<ActivityHistoryResponse> activityHistory = qdsdManagerService.getActivityHistory(id);
 
-        List<QdsdHistoryEvent> allEvents = buildHistoryEvents(
+        String historyFilter = normalizeHistoryFilter(hf);
+        List<QdsdHistoryEvent> filteredEvents = buildHistoryEvents(
+                historyFilter,
                 downloadHistory,
                 signingHistory,
                 errorLogs,
                 activityHistory
         );
-        String historyFilter = normalizeHistoryFilter(hf);
-        List<QdsdHistoryEvent> filteredEvents = allEvents.stream()
-                .filter(event -> matchesHistoryFilter(event, historyFilter))
-                .collect(Collectors.toList());
         int historyPageSize = PageSupport.parsePageSize(size);
         PageSupport.PageResult<QdsdHistoryEvent> historyPage = PageSupport.page(
                 filteredEvents,
@@ -366,68 +366,116 @@ public class QdsdManagerController {
         return "qdsdmanager-details";
     }
 
+    @PostMapping("/qdsdmanager/details/{id}/suspend")
+    public String suspendQdsd(
+            @PathVariable Long id,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        return changeQdsdSuspension(id, true, session, redirectAttributes);
+    }
+
+    @PostMapping("/qdsdmanager/details/{id}/reactivate")
+    public String reactivateQdsd(
+            @PathVariable Long id,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        return changeQdsdSuspension(id, false, session, redirectAttributes);
+    }
+
+    private String changeQdsdSuspension(
+            Long id,
+            boolean suspend,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        String roleName = session.getAttribute("loggedInRoleName") == null
+                ? ""
+                : session.getAttribute("loggedInRoleName").toString();
+        if (roleName.toLowerCase(Locale.ROOT).contains("viewer")) {
+            redirectAttributes.addFlashAttribute("error", "You have view-only access.");
+            return "redirect:/qdsdmanager/details/" + id;
+        }
+        try {
+            if (suspend) {
+                qdsdManagerService.suspendQdsd(id);
+                redirectAttributes.addFlashAttribute("success", "QDSD suspended. Signing is blocked.");
+            } else {
+                qdsdManagerService.reactivateQdsd(id);
+                redirectAttributes.addFlashAttribute("success", "QDSD reactivated.");
+            }
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+        }
+        return "redirect:/qdsdmanager/details/" + id;
+    }
+
     private List<QdsdHistoryEvent> buildHistoryEvents(
+            String historyFilter,
             List<DownloadHistoryResponse> downloadHistory,
             List<SigningHistoryResponse> signingHistory,
             List<ErrorLogResponse> errorLogs,
             List<ActivityHistoryResponse> activityHistory) {
 
         List<QdsdHistoryEvent> events = new ArrayList<>();
-        if (downloadHistory != null) {
+        if ("download".equals(historyFilter) && downloadHistory != null) {
             for (DownloadHistoryResponse history : downloadHistory) {
-                boolean failed = looksFailed(history.status());
-                String detail = hasText(history.errorDetails())
-                        ? history.errorDetails()
-                        : (hasText(history.status()) ? history.status() : "Download recorded.");
-                String meta = joinMeta(history.downloadedBy(), history.caName(),
-                        history.attempt() == null ? null : "Attempt " + history.attempt());
                 events.add(new QdsdHistoryEvent(
                         "download",
-                        failed,
+                        looksFailed(history.status()),
                         nullToEmpty(history.dateTime()),
                         hasText(history.status()) ? history.status() : "DSC download",
-                        detail,
-                        meta
+                        hasText(history.errorDetails()) ? history.errorDetails() : "",
+                        "",
+                        nullToEmpty(history.downloadedBy()),
+                        nullToEmpty(history.caName()),
+                        history.attempt() == null ? "" : String.valueOf(history.attempt())
                 ));
             }
+            return events;
         }
-        if (signingHistory != null) {
+        if ("signing".equals(historyFilter) && signingHistory != null) {
             for (SigningHistoryResponse history : signingHistory) {
-                boolean failed = looksFailed(history.status());
-                String detail = hasText(history.errorDetails())
-                        ? history.errorDetails()
-                        : (hasText(history.document()) ? history.document() : "Signing recorded.");
                 events.add(new QdsdHistoryEvent(
                         "signing",
-                        failed,
+                        looksFailed(history.status()),
                         nullToEmpty(history.signedAt()),
                         hasText(history.status()) ? history.status() : "Signing",
-                        detail,
-                        joinMeta(history.signedBy(), history.document())
+                        hasText(history.errorDetails()) ? history.errorDetails() : "",
+                        "",
+                        nullToEmpty(history.signedBy()),
+                        nullToEmpty(history.document()),
+                        ""
                 ));
             }
+            return events;
         }
-        if (errorLogs != null) {
+        if ("error".equals(historyFilter) && errorLogs != null) {
             for (ErrorLogResponse error : errorLogs) {
                 events.add(new QdsdHistoryEvent(
                         "error",
                         true,
                         nullToEmpty(error.dateTime()),
                         hasText(error.status()) ? error.status() : "Error",
-                        hasText(error.hostDetails()) ? error.hostDetails() : "Not applicable",
-                        nullToEmpty(error.ipAddress())
+                        hasText(error.errorDetails()) ? error.errorDetails() : "",
+                        "",
+                        nullToEmpty(error.actor()),
+                        nullToEmpty(error.file()),
+                        ""
                 ));
             }
+            return events;
         }
         if (activityHistory != null) {
             for (ActivityHistoryResponse activity : activityHistory) {
                 events.add(new QdsdHistoryEvent(
                         "activity",
-                        false,
+                        looksFailed(activity.activity()),
                         nullToEmpty(activity.dateTime()),
                         hasText(activity.activity()) ? activity.activity() : "Activity",
-                        hasText(activity.hostDetails()) ? activity.hostDetails() : "Not applicable",
-                        nullToEmpty(activity.ipAddress())
+                        hasText(activity.errorDetails()) ? activity.errorDetails() : "",
+                        "",
+                        nullToEmpty(activity.actor()),
+                        nullToEmpty(activity.file()),
+                        nullToEmpty(activity.attempt())
                 ));
             }
         }
@@ -445,22 +493,16 @@ public class QdsdManagerController {
         return "all";
     }
 
-    private static boolean matchesHistoryFilter(QdsdHistoryEvent event, String filter) {
-        if ("all".equals(filter)) {
-            return true;
-        }
-        if ("error".equals(filter)) {
-            return event.error() || "error".equals(event.kind());
-        }
-        return filter.equals(event.kind());
-    }
-
     private static boolean looksFailed(String status) {
         if (status == null) {
             return false;
         }
         String lower = status.toLowerCase(Locale.ROOT);
-        return lower.contains("fail") || lower.contains("error");
+        return lower.contains("fail")
+                || lower.contains("error")
+                || lower.contains("declin")
+                || lower.contains("expir")
+                || lower.contains("cancel");
     }
 
     private String joinMeta(String... parts) {

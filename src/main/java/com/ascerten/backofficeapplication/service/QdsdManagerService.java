@@ -7,7 +7,6 @@ import com.ascerten.backofficeapplication.dto.DownloadHistoryResponse;
 import com.ascerten.backofficeapplication.dto.SigningHistoryResponse;
 import com.ascerten.backofficeapplication.dto.ErrorLogResponse;
 import com.ascerten.backofficeapplication.dto.ActivityHistoryResponse;
-import com.ascerten.backofficeapplication.enums.SigningStatus;
 import com.ascerten.backofficeapplication.repository.QdsdManagerRepository;
 import com.ascerten.backofficeapplication.util.PiiMasking;
 
@@ -130,7 +129,8 @@ public class QdsdManagerService {
                 toStringValue(row[38]),
                 // Calculated status fields
                 toStringValue(row[39]),
-                toStringValue(row[40])
+                toStringValue(row[40]),
+                formatDate(row[41])
         );
     }
 
@@ -163,7 +163,43 @@ public class QdsdManagerService {
     public List<ErrorLogResponse> getErrorLogs(Long qdsdId) {
 
 
-        List<Object[]> results = qdsdManagerRepository.getErrorLogsByQdsdId(qdsdId);
+        List<Object[]> results = new ArrayList<>(
+                qdsdManagerRepository.getErrorLogsByQdsdId(qdsdId)
+        );
+        for (Object[] orphan : qdsdManagerRepository.getOrphanExpiredSignings(qdsdId)) {
+            results.add(new Object[] {
+                    orphan[0],
+                    orphan[1],
+                    orphan[2],
+                    orphan[3],
+                    orphan[4],
+                    orphan[6],
+                    orphan[7]
+            });
+        }
+        results.sort((left, right) -> {
+            OffsetDateTime leftAt = toOffsetDateTime(left.length > 6 ? left[6] : null);
+            OffsetDateTime rightAt = toOffsetDateTime(right.length > 6 ? right[6] : null);
+            if (leftAt == null && rightAt == null) {
+                return 0;
+            }
+            if (leftAt == null) {
+                return 1;
+            }
+            if (rightAt == null) {
+                return -1;
+            }
+            int compared = rightAt.compareTo(leftAt);
+            if (compared != 0) {
+                return compared;
+            }
+            Long leftId = toLong(left[0]);
+            Long rightId = toLong(right[0]);
+            if (leftId == null || rightId == null) {
+                return 0;
+            }
+            return Long.compare(rightId, leftId);
+        });
         List<ErrorLogResponse> errorLogList = new ArrayList<>();
 
         for (Object[] row : results) {
@@ -171,8 +207,9 @@ public class QdsdManagerService {
                     toLong(row[0]),
                     formatDate(row[1]),
                     toStringValue(row[2]),
-                    toStringValue(row[3]),
-                    hostDetailsOrNotApplicable(toStringValue(row[4]))
+                    PiiMasking.name(toStringValue(row[3])),
+                    toStringValue(row[4]),
+                    toStringValue(row[5])
             );
             errorLogList.add(response);
         }
@@ -183,19 +220,55 @@ public class QdsdManagerService {
 
 
     // Fetch actual Signing History for an individual QDSD
-    // Repository must return 6 columns in the same order as this mapping.
+    // Repository must return id, date, document, status, signed_by, error, sort_at.
     public List<SigningHistoryResponse> getSigningHistory(Long qdsdId) {
 
 
-        List<Object[]> results = qdsdManagerRepository.getSigningHistoryByQdsdId(qdsdId);
+        List<Object[]> results = new ArrayList<>(
+                qdsdManagerRepository.getSigningHistoryByQdsdId(qdsdId)
+        );
+        for (Object[] orphan : qdsdManagerRepository.getOrphanExpiredSignings(qdsdId)) {
+            results.add(new Object[] {
+                    orphan[0],
+                    orphan[1],
+                    orphan[4],
+                    orphan[2],
+                    orphan[3],
+                    orphan[6],
+                    orphan[7]
+            });
+        }
+        results.sort((left, right) -> {
+            OffsetDateTime leftAt = toOffsetDateTime(left.length > 6 ? left[6] : null);
+            OffsetDateTime rightAt = toOffsetDateTime(right.length > 6 ? right[6] : null);
+            if (leftAt == null && rightAt == null) {
+                return 0;
+            }
+            if (leftAt == null) {
+                return 1;
+            }
+            if (rightAt == null) {
+                return -1;
+            }
+            int compared = rightAt.compareTo(leftAt);
+            if (compared != 0) {
+                return compared;
+            }
+            Long leftId = toLong(left[0]);
+            Long rightId = toLong(right[0]);
+            if (leftId == null || rightId == null) {
+                return 0;
+            }
+            return Long.compare(rightId, leftId);
+        });
         List<SigningHistoryResponse> historyList = new ArrayList<>();
 
         for (Object[] row : results) {
             SigningHistoryResponse response = new SigningHistoryResponse(
                     toLong(row[0]),
-                    formatDate(row[1]),
+                    formatDate(row[1]) != null ? formatDate(row[1]) : toStringValue(row[1]),
                     toStringValue(row[2]),
-                    SigningStatus.labelFor(toStringValue(row[3])),
+                    toStringValue(row[3]),
                     PiiMasking.name(toStringValue(row[4])),
                     toStringValue(row[5])
             );
@@ -216,7 +289,34 @@ public class QdsdManagerService {
     public List<ActivityHistoryResponse> getActivityHistory(Long qdsdId) {
 
 
-        List<Object[]> results = qdsdManagerRepository.getActivityHistoryByQdsdId(qdsdId);
+        List<Object[]> results = new ArrayList<>(
+                qdsdManagerRepository.getActivityHistoryByQdsdId(qdsdId)
+        );
+        results.addAll(qdsdManagerRepository.getOrphanExpiredSignings(qdsdId));
+        results.sort((left, right) -> {
+            OffsetDateTime leftAt = toOffsetDateTime(left[7]);
+            OffsetDateTime rightAt = toOffsetDateTime(right[7]);
+            if (leftAt == null && rightAt == null) {
+                return 0;
+            }
+            if (leftAt == null) {
+                return 1;
+            }
+            if (rightAt == null) {
+                return -1;
+            }
+            int compared = rightAt.compareTo(leftAt);
+            if (compared != 0) {
+                return compared;
+            }
+            Long leftId = toLong(left[0]);
+            Long rightId = toLong(right[0]);
+            if (leftId == null || rightId == null) {
+                return 0;
+            }
+            return Long.compare(rightId, leftId);
+        });
+
         List<ActivityHistoryResponse> activityList = new ArrayList<>();
 
         for (Object[] row : results) {
@@ -224,13 +324,45 @@ public class QdsdManagerService {
                     toLong(row[0]),
                     formatDate(row[1]),
                     toStringValue(row[2]),
-                    toStringValue(row[3]),
-                    hostDetailsOrNotApplicable(toStringValue(row[4]))
+                    PiiMasking.name(toStringValue(row[3])),
+                    toStringValue(row[4]),
+                    toStringValue(row[5]),
+                    toStringValue(row[6]),
+                    toOffsetDateTime(row[7])
             );
             activityList.add(response);
         }
 
         return activityList;
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void suspendQdsd(Long id) {
+        Object[] row = requireStatusRow(id);
+        String status = toStringValue(row[1]);
+        if (status != null && "suspended".equalsIgnoreCase(status.trim())) {
+            throw new IllegalArgumentException("This QDSD is already suspended.");
+        }
+        qdsdManagerRepository.updateQdsdStatus(id, (short) 3);
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void reactivateQdsd(Long id) {
+        Object[] row = requireStatusRow(id);
+        String status = toStringValue(row[1]);
+        if (status == null || !"suspended".equalsIgnoreCase(status.trim())) {
+            throw new IllegalArgumentException("This QDSD is not suspended.");
+        }
+        boolean paired = row[2] != null && row[3] != null;
+        qdsdManagerRepository.updateQdsdStatus(id, paired ? (short) 2 : (short) 1);
+    }
+
+    private Object[] requireStatusRow(Long id) {
+        Object[] row = qdsdManagerRepository.getQdsdStatusRow(id);
+        if (row == null) {
+            throw new IllegalArgumentException("The requested QDSD record was not found.");
+        }
+        return row;
     }
 
 
@@ -316,5 +448,27 @@ public class QdsdManagerService {
         }
 
         return value.toString();
+    }
+
+    private OffsetDateTime toOffsetDateTime(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof OffsetDateTime dateTime) {
+            return dateTime;
+        }
+        if (value instanceof Timestamp timestamp) {
+            return timestamp.toInstant().atOffset(OffsetDateTime.now().getOffset());
+        }
+        if (value instanceof java.time.Instant instant) {
+            return instant.atOffset(java.time.ZoneOffset.UTC);
+        }
+        if (value instanceof ZonedDateTime dateTime) {
+            return dateTime.toOffsetDateTime();
+        }
+        if (value instanceof LocalDateTime dateTime) {
+            return dateTime.atOffset(java.time.ZoneOffset.UTC);
+        }
+        return null;
     }
 }

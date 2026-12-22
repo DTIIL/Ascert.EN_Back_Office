@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${ctx}/assets/css/globals.css?v=37">
+    <link rel="stylesheet" href="${ctx}/assets/css/globals.css?v=56">
 </head>
 
 <body>
@@ -34,7 +34,7 @@
             </div>
         </c:if>
 
-        <section class="users-page">
+        <section class="users-page fixed-table-page">
             <header class="users-bar">
                 <div>
                     <h1>Users</h1>
@@ -50,7 +50,7 @@
                 <button class="bo-chip${selectedStatus eq 'Suspended' ? ' is-on' : ''}" type="button" data-value="Suspended">Suspended <c:out value="${statusCounts['Suspended']}"/></button>
             </div>
 
-            <div class="data-grid" id="user-grid">
+            <div class="data-grid fixed-table-card" id="user-grid">
                 <form class="toolbar" id="userFilterForm" method="get" action="${ctx}/user">
                     <input type="hidden" name="status" id="userStatusField" value="<c:out value='${selectedStatus}'/>">
                     <input type="hidden" name="size" value="<c:out value='${pageSize}'/>">
@@ -76,15 +76,17 @@
                     </select>
                 </form>
 
+                <div class="fixed-table-scroll">
                 <table class="data-table" id="usersTable">
                     <thead>
                         <tr>
-                            <th data-nosort>User</th>
-                            <th data-nosort>Mobile</th>
-                            <th data-nosort>Role</th>
-                            <th data-nosort>Status</th>
-                            <th data-nosort>Last login</th>
-                            <th data-nosort></th>
+                            <th class="col-user" data-nosort>User</th>
+                            <th class="col-email" data-nosort>Email</th>
+                            <th class="col-mobile" data-nosort>Mobile</th>
+                            <th class="col-role" data-nosort>Role</th>
+                            <th class="col-status" data-nosort>Status</th>
+                            <th class="col-login" data-nosort>Last login</th>
+                            <th class="col-menu" data-nosort>Action</th>
                         </tr>
                     </thead>
                     <tbody id="usersTableBody">
@@ -112,10 +114,10 @@
                                 data-role="<c:out value='${assignedRole.userRole}'/>"
                                 data-user-id="${user.id}"
                                 data-search="<c:out value='${user.name} ${user.emailId} ${user.mobileNumber}'/>">
-                                <td>
+                                <td class="users-name">
                                     <div class="cell-title"><c:out value="${user.name}" default="—"/></div>
-                                    <div class="cell-sub"><c:out value="${empty user.emailId ? '—' : pii.email(user.emailId)}"/></div>
                                 </td>
+                                <td class="users-email"><c:out value="${empty user.emailId ? '—' : pii.email(user.emailId)}"/></td>
                                 <td><c:out value="${empty user.mobileNumber ? '—' : pii.mobile(user.mobileNumber)}"/></td>
                                 <td data-role-cell>
                                     <c:out value="${assignedRole.userRole}" default="—"/>
@@ -133,7 +135,7 @@
                                         <c:otherwise>—</c:otherwise>
                                     </c:choose>
                                 </td>
-                                <td data-search-ignore>
+                                <td class="col-menu" data-search-ignore>
                                     <div class="row-menu" data-row-menu>
                                         <button class="row-menu-toggle"
                                                 type="button"
@@ -168,7 +170,7 @@
                         </c:forEach>
                         <c:if test="${empty users}">
                             <tr>
-                                <td colspan="6" class="users-empty">
+                                <td colspan="7" class="users-empty">
                                     <c:choose>
                                         <c:when test="${not empty searchTerm or not empty selectedStatus or not empty selectedRole}">
                                             No users match the current search or filters.
@@ -180,6 +182,7 @@
                         </c:if>
                     </tbody>
                 </table>
+                </div>
 
                 <c:if test="${totalRecords > 0}">
                 <c:set var="pagerPages" value="${totalPages > 0 ? totalPages : 1}"/>

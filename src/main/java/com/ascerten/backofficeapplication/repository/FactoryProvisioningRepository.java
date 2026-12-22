@@ -35,7 +35,12 @@ public class FactoryProvisioningRepository {
                 q.lifecycle,
                 q.binding_no,
                 q.keygen_counter,
-                q.sign_counter
+                q.sign_counter,
+                fa.device_id,
+                fa.failure_outcome,
+                fa.failure_reason,
+                fa.attest_verified,
+                fa.device_cert_hash
             FROM qdsd_details q
             JOIN master_qdsd_status ms
                 ON ms.id = q.status
@@ -46,7 +51,12 @@ public class FactoryProvisioningRepository {
                     a.device_public_key,
                     a.se050_attestation,
                     a.qc_log,
-                    a.created_date
+                    a.created_date,
+                    a.device_id,
+                    a.failure_outcome,
+                    a.failure_reason,
+                    a.attest_verified,
+                    a.device_cert_hash
                 FROM factory_attempt a
                 WHERE a.qdsd_details_id = q.id
                 ORDER BY a.created_date DESC NULLS LAST, a.id DESC
@@ -82,7 +92,12 @@ public class FactoryProvisioningRepository {
                 q.lifecycle,
                 q.binding_no,
                 q.keygen_counter,
-                q.sign_counter
+                q.sign_counter,
+                fa.device_id,
+                fa.failure_outcome,
+                fa.failure_reason,
+                fa.attest_verified,
+                fa.device_cert_hash
             FROM qdsd_details q
             JOIN master_qdsd_status ms
                 ON ms.id = q.status
@@ -93,7 +108,12 @@ public class FactoryProvisioningRepository {
                     a.device_public_key,
                     a.se050_attestation,
                     a.qc_log,
-                    a.created_date
+                    a.created_date,
+                    a.device_id,
+                    a.failure_outcome,
+                    a.failure_reason,
+                    a.attest_verified,
+                    a.device_cert_hash
                 FROM factory_attempt a
                 WHERE a.qdsd_details_id = q.id
                 ORDER BY a.created_date DESC NULLS LAST, a.id DESC

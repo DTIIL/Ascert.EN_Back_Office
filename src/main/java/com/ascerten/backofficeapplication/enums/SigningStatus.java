@@ -2,12 +2,12 @@ package com.ascerten.backofficeapplication.enums;
 
 public enum SigningStatus {
 
-    REQUESTED(19, "Requested"),
-    APPROVED(20, "Approved"),
-    DECLINED(21, "Declined"),
-    STARTED(22, "Started"),
-    SUCCESS(23, "Success"),
-    FAILURE(24, "Failed"),
+    REQUESTED(19, "Signing Approval Requested"),
+    APPROVED(20, "Signing Approved"),
+    DECLINED(21, "Signing Declined"),
+    STARTED(22, "Signing Started"),
+    SUCCESS(23, "Document Signed"),
+    FAILURE(24, "Signing Failed"),
     EXPIRED(25, "Signing Approval Expired"),
     COMPLETION_UNCONFIRMED(26, "Completion Unconfirmed");
 

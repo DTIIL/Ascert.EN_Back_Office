@@ -4,7 +4,10 @@ public record ActivityHistoryResponse(
         Long id,
         String dateTime,
         String activity,
-        String ipAddress,
-        String hostDetails
+        String actor,
+        String file,
+        String attempt,
+        String errorDetails,
+        java.time.OffsetDateTime sortAt
 ) {
 }

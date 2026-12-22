@@ -12,10 +12,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=40">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=61">
 </head>
 
 <body>
+<c:set var="roleName" value="${empty userRole ? '' : fn:toLowerCase(userRole)}"/>
+<c:set var="viewerRole" value="${isViewer or fn:contains(roleName, 'viewer')}"/>
 
 <section class="app-shell">
 
@@ -23,18 +25,61 @@
 
     <main class="app-content">
 
-            <section class="factory-list-page fp-page">
+            <section class="factory-list-page fp-page fixed-table-page">
+
+                <c:if test="${not empty success}">
+                    <div class="users-message success" role="status"><c:out value="${success}"/></div>
+                </c:if>
+                <c:if test="${not empty error}">
+                    <div class="users-message error" role="alert"><c:out value="${error}"/></div>
+                </c:if>
 
                 <header class="fp-bar">
                     <div>
                         <h1>Factory provisioning</h1>
                         <p>Each device moves through Build and identify → Register with the cloud → Personalise and lock.</p>
                     </div>
-                    <button class="fp-export" type="button" id="factoryExport">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
-                        Export Excel
-                    </button>
+                    <div class="fp-bar-actions">
+                        <c:if test="${not viewerRole and not empty nextLotBatch}">
+                            <form method="post"
+                                  action="${pageContext.request.contextPath}/factoryprovising/lots"
+                                  id="generateLotForm"
+                                  data-batch="<c:out value='${nextLotBatch}'/>">
+                                <input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}">
+                                <button class="fp-generate" type="submit">
+                                    Generate 10 serial numbers
+                                </button>
+                            </form>
+                        </c:if>
+                        <c:if test="${not empty latestLotBatch}">
+                            <a class="fp-export" id="generateLotExcel"
+                               href="${pageContext.request.contextPath}/factoryprovising/lots/<c:out value='${latestLotBatch}'/>">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+                                Generate Excel
+                            </a>
+                        </c:if>
+                        <button class="fp-export" type="button" id="factoryExport">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+                            Export Excel
+                        </button>
+                    </div>
                 </header>
+
+                <c:if test="${not empty generatedLot}">
+                    <section class="fp-lot-result" id="generatedLotResult">
+                        <div class="fp-lot-result-head">
+                            <div>
+                                <h2>Lot <c:out value="${generatedLotBatch}"/></h2>
+                                <p>10 serial numbers are saved as EXPECTED and ready for factory engraving.</p>
+                            </div>
+                        </div>
+                        <ol class="fp-lot-serials">
+                            <c:forEach var="row" items="${generatedLot}">
+                                <li><c:out value="${row.serialNumber}"/></li>
+                            </c:forEach>
+                        </ol>
+                    </section>
+                </c:if>
 
                 <div class="fp-chips" id="factoryChips">
                     <button class="fp-chip${empty selectedStatus ? ' is-on' : ''}" type="button" data-value="">All <c:out value="${statusCounts['all']}"/></button>
@@ -57,7 +102,7 @@
                                id="searchInput"
                                name="search"
                                value="<c:out value='${searchTerm}'/>"
-                               placeholder="Search serial number, SE ID or factory"
+                               placeholder="Search serial number, factory or factory serial"
                                aria-label="Search factory provisioning records"
                                autocomplete="off">
                     </label>
@@ -108,27 +153,31 @@
                 </form>
 
                 <!-- Device Table -->
-                <div class="factory-table-card">
+                <div class="factory-table-card fixed-table-card">
 
-                    <div class="factory-table-wrapper">
+                    <div class="factory-table-wrapper fixed-table-scroll">
 
                         <table class="factory-table" id="deviceTable">
 
                             <colgroup>
                                 <col class="col-device">
                                 <col class="col-factory">
+                                <col class="col-factory-serial">
                                 <col class="col-stage">
                                 <col class="col-status">
                                 <col class="col-updated">
+                                <col class="col-action">
                             </colgroup>
 
                             <thead>
                                 <tr>
                                     <th>Serial Number</th>
                                     <th>Factory</th>
+                                    <th>Factory serial</th>
                                     <th>Current stage</th>
                                     <th>Status</th>
                                     <th>Last updated</th>
+                                    <th class="col-action" data-export-ignore>Action</th>
                                 </tr>
                             </thead>
 
@@ -176,24 +225,19 @@
                                         data-status="${chip}"
                                         data-factory="<c:out value='${device.factoryId}'/>"
                                         data-device-id="<c:out value='${device.deviceId}'/>"
-                                        data-se-id="<c:out value='${device.secureElementId}'/>"
                                         data-stage="${stageNo}">
 
                                         <td>
                                             <a class="fp-device" href="${pageContext.request.contextPath}/factoryprovising/${device.deviceId}">
-                                                <strong><c:out value="${device.deviceId}"/></strong>
-                                                <span>SE <c:out value="${empty device.secureElementId ? '—' : device.secureElementId}"/></span>
+                                                <strong><c:out value="${empty device.deviceId ? '—' : device.deviceId}"/></strong>
                                             </a>
                                         </td>
 
                                         <td><c:out value="${device.factoryId}" default="—"/></td>
 
-                                        <td>
-                                            <div class="fp-stage">
-                                                <strong><c:out value="${stageName}"/></strong>
-                                                <span>Stage <c:out value="${stageNo}"/> of 3</span>
-                                            </div>
-                                        </td>
+                                        <td><c:out value="${empty device.serialNumber ? '—' : device.serialNumber}"/></td>
+
+                                        <td><c:out value="${stageName}"/></td>
 
                                        <td>
                                            <em class="qdsd-pill ${chipTone}"><i></i><c:out value="${chipLabel}"/></em>
@@ -213,10 +257,13 @@
                                                       data-date="${empty lastUpdated ? '' : lastUpdated.toInstant().toEpochMilli()}">
                                                     <c:out value="${lastUpdated}" default="—"/>
                                                 </span>
-                                                <a class="fp-open" href="${pageContext.request.contextPath}/factoryprovising/${device.deviceId}" aria-label="Open serial number">
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-                                                </a>
                                             </div>
+                                        </td>
+
+                                        <td class="col-action" data-export-ignore>
+                                            <a class="fp-open" href="${pageContext.request.contextPath}/factoryprovising/${device.deviceId}" aria-label="Open serial number">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                                            </a>
                                         </td>
 
                                     </tr>
@@ -596,6 +643,16 @@ function parseEpochDate(rawDate) {
                 event.preventDefault();
                 window.clearTimeout(searchTimer);
                 refreshFactoryResults(searchInput.value);
+            }
+        });
+    }
+
+    const generateLotForm = document.getElementById("generateLotForm");
+    if (generateLotForm) {
+        generateLotForm.addEventListener("submit", function(event) {
+            const batch = generateLotForm.getAttribute("data-batch") || "";
+            if (!window.confirm("Generate lot " + batch + " with 10 serial numbers?")) {
+                event.preventDefault();
             }
         });
     }

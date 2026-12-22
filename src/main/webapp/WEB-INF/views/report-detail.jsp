@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=37">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=57">
 
 
     <style>
@@ -70,7 +70,7 @@
 
     <main class="app-content">
 
-            <section class="reports-section">
+            <section class="reports-section fixed-table-page">
                 <c:set var="reportViewer" value="${not empty userRole and fn:contains(fn:toLowerCase(userRole), 'view')}"/>
 
                 <div class="report-pagebar">
@@ -123,15 +123,15 @@
                 </c:if>
 
                 <c:set var="searchPlaceholder" value="Search this report"/>
-                <c:if test="${reportType == 'usage'}"><c:set var="searchPlaceholder" value="Search serial number, device or Subscriber"/></c:if>
-                <c:if test="${reportType == 'signing'}"><c:set var="searchPlaceholder" value="Search request, Document Name or Subscriber"/></c:if>
+                <c:if test="${reportType == 'usage'}"><c:set var="searchPlaceholder" value="Search serial number, Subscriber or action"/></c:if>
+                <c:if test="${reportType == 'signing'}"><c:set var="searchPlaceholder" value="Search serial number, request, Document Name or Subscriber"/></c:if>
                 <c:if test="${reportType == 'download'}"><c:set var="searchPlaceholder" value="Search serial number, device, Subscriber or CA"/></c:if>
-                <c:if test="${reportType == 'files'}"><c:set var="searchPlaceholder" value="Search file or user"/></c:if>
-                <c:if test="${reportType == 'device'}"><c:set var="searchPlaceholder" value="Search serial number or device"/></c:if>
+                <c:if test="${reportType == 'files'}"><c:set var="searchPlaceholder" value="Search file type, document, serial number or Subscriber"/></c:if>
+                <c:if test="${reportType == 'device'}"><c:set var="searchPlaceholder" value="Search serial number, device or factory"/></c:if>
                 <c:if test="${reportType == 'provisioning'}"><c:set var="searchPlaceholder" value="Search serial number, device or factory"/></c:if>
                 <c:if test="${reportType == 'users'}"><c:set var="searchPlaceholder" value="Search name or email"/></c:if>
-                <c:if test="${reportType == 'audit'}"><c:set var="searchPlaceholder" value="Search actor, action or target"/></c:if>
-                <c:if test="${reportType == 'failure'}"><c:set var="searchPlaceholder" value="Search serial number, failure type or details"/></c:if>
+                <c:if test="${reportType == 'audit'}"><c:set var="searchPlaceholder" value="Search actor, action or serial number"/></c:if>
+                <c:if test="${reportType == 'failure'}"><c:set var="searchPlaceholder" value="Search serial number, device, failure type or details"/></c:if>
 
                 <form class="report-toolbar" id="reportFilterForm" method="get"
                       action="${pageContext.request.requestURI}">
@@ -153,8 +153,7 @@
 
                     <c:if test="${reportType == 'usage' or reportType == 'files' or reportType == 'device' or reportType == 'provisioning' or reportType == 'failure' or reportType == 'users' or reportType == 'audit' or reportType == 'download' or reportType == 'signing'}">
                         <c:set var="facetLabel" value="Filter"/>
-                        <c:if test="${reportType == 'usage' or reportType == 'signing'}"><c:set var="facetLabel" value="Subscriber"/></c:if>
-                        <c:if test="${reportType == 'files'}"><c:set var="facetLabel" value="File type"/></c:if>
+                        <c:if test="${reportType == 'usage' or reportType == 'signing' or reportType == 'files'}"><c:set var="facetLabel" value="Subscriber"/></c:if>
                         <c:if test="${reportType == 'device' or reportType == 'provisioning' or reportType == 'failure'}"><c:set var="facetLabel" value="Factory"/></c:if>
                         <c:if test="${reportType == 'users'}"><c:set var="facetLabel" value="Role"/></c:if>
                         <c:if test="${reportType == 'audit'}"><c:set var="facetLabel" value="Actor"/></c:if>
@@ -170,7 +169,7 @@
                     </c:if>
 
                     <c:if test="${reportType == 'files' or reportType == 'failure'}">
-                        <c:set var="stageLabel" value="${reportType == 'failure' ? 'Failure type' : 'Factory'}"/>
+                        <c:set var="stageLabel" value="${reportType == 'failure' ? 'Failure type' : 'File type'}"/>
                         <select id="stageFilter" name="stage" class="report-pill" aria-label="${stageLabel}">
                             <option value=""><c:out value="${stageLabel}"/></option>
                             <c:forEach var="option" items="${stageOptions}">
@@ -181,7 +180,7 @@
                         </select>
                     </c:if>
 
-                    <c:if test="${reportType == 'provisioning' or reportType == 'users' or reportType == 'device' or reportType == 'usage' or reportType == 'download' or reportType == 'signing'}">
+                    <c:if test="${reportType == 'provisioning' or reportType == 'users' or reportType == 'device' or reportType == 'download' or reportType == 'signing' or reportType == 'files'}">
                         <select id="statusFilter" name="status" class="report-pill" aria-label="Status">
                             <option value="">Status</option>
                             <c:choose>
@@ -193,8 +192,8 @@
                                 </c:when>
                                 <c:when test="${reportType == 'users'}">
                                     <option value="Active" ${fn:toLowerCase(selectedStatus) eq 'active' ? 'selected' : ''}>Active</option>
-                                    <option value="Inactive" ${fn:toLowerCase(selectedStatus) eq 'inactive' ? 'selected' : ''}>Inactive</option>
-                                    <option value="Pending" ${fn:toLowerCase(selectedStatus) eq 'pending' ? 'selected' : ''}>Pending</option>
+                                    <option value="Suspended" ${fn:toLowerCase(selectedStatus) eq 'suspended' ? 'selected' : ''}>Suspended</option>
+                                    <option value="Invited" ${fn:toLowerCase(selectedStatus) eq 'invited' ? 'selected' : ''}>Invited</option>
                                 </c:when>
                                 <c:when test="${reportType == 'device'}">
                                     <option value="Active" ${fn:toLowerCase(selectedStatus) eq 'active' ? 'selected' : ''}>Active</option>
@@ -273,8 +272,9 @@
                 </p>
 
                 <!-- Report Table -->
-                <div class="report-table-wrapper">
+                <div class="report-table-wrapper fixed-table-card">
 
+                    <div class="fixed-table-scroll">
                     <table class="report-data-table" id="reportTable" data-sort="<c:out value='${selectedSort}'/>">
 
                         <thead>
@@ -285,6 +285,7 @@
 
                                 <th data-sortable="true">Serial Number</th>
                                 <th data-sortable="true">Model</th>
+                                <th data-sortable="true">Factory</th>
                                 <th data-sortable="true">Current stage</th>
                                 <th data-sortable="true">Status</th>
                                 <th data-sortable="true">Last updated</th>
@@ -294,9 +295,11 @@
                             <c:if test="${reportType == 'users'}">
 
                                 <th data-sortable="true">User</th>
+                                <th data-sortable="true">Email</th>
                                 <th data-sortable="true">Role</th>
                                 <th data-sortable="true">Status</th>
                                 <th data-sortable="true">Created</th>
+                                <th data-sortable="true">Last login</th>
 
                             </c:if>
 
@@ -305,38 +308,70 @@
 
                                 <c:choose>
 
-                                    <c:when test="${reportType == 'usage' or reportType == 'audit'}">
+                                    <c:when test="${reportType == 'usage'}">
                                         <th data-sortable="true">Serial Number</th>
+                                        <th data-sortable="true">Subscriber</th>
                                         <th data-sortable="true">Action</th>
                                         <th data-sortable="true">When</th>
                                     </c:when>
 
+                                    <c:when test="${reportType == 'audit'}">
+                                        <th data-sortable="true">Actor</th>
+                                        <th data-sortable="true">Action</th>
+                                        <th data-sortable="true">Serial Number</th>
+                                        <th data-sortable="true">When</th>
+                                        <th data-sortable="true">Details</th>
+                                    </c:when>
+
                                     <c:when test="${reportType == 'device'}">
-                                        <th data-sortable="true">Device</th>
+                                        <th data-sortable="true">Device ID</th>
+                                        <th data-sortable="true">Model</th>
                                         <th data-sortable="true">Serial Number</th>
                                         <th data-sortable="true">Assigned to</th>
                                         <th data-sortable="true">Organisation</th>
+                                        <th data-sortable="true">Factory</th>
                                         <th data-sortable="true">State</th>
                                         <th data-sortable="true">Created</th>
                                     </c:when>
 
                                     <c:when test="${reportType == 'failure'}">
                                         <th data-sortable="true">Serial Number</th>
+                                        <th data-sortable="true">Device ID</th>
+                                        <th data-sortable="true">Model</th>
                                         <th data-sortable="true">Failure type</th>
                                         <th data-sortable="true">Factory</th>
                                         <th data-sortable="true">Date</th>
                                         <th data-sortable="true">Details</th>
                                     </c:when>
 
-                                    <c:when test="${reportType == 'download' or reportType == 'files'}">
-                                        <th data-sortable="true">Download</th>
+                                    <c:when test="${reportType == 'download'}">
+                                        <th data-sortable="true">Serial Number</th>
+                                        <th data-sortable="true">Certificate type</th>
+                                        <th data-sortable="true">Certificate serial</th>
+                                        <th data-sortable="true">Device model</th>
+                                        <th data-sortable="true">Subscriber</th>
+                                        <th data-sortable="true">Certification Authority</th>
                                         <th data-sortable="true">Status</th>
                                         <th data-sortable="true">Attempted at</th>
+                                        <th data-sortable="true">Error details</th>
+                                    </c:when>
+
+                                    <c:when test="${reportType == 'files'}">
+                                        <th data-sortable="true">File type</th>
+                                        <th data-sortable="true">Document Name</th>
+                                        <th data-sortable="true">Serial Number</th>
+                                        <th data-sortable="true">Subscriber</th>
+                                        <th data-sortable="true">Status</th>
+                                        <th data-sortable="true">Downloaded at</th>
+                                        <th data-sortable="true">Error details</th>
                                     </c:when>
 
                                     <c:when test="${reportType == 'signing'}">
-                                        <th data-sortable="true">Request</th>
+                                        <th data-sortable="true">Serial Number</th>
+                                        <th data-sortable="true">Request ID</th>
                                         <th data-sortable="true">Document Name</th>
+                                        <th data-sortable="true">Subscriber</th>
+                                        <th data-sortable="true">Signing platform</th>
                                         <th data-sortable="true">Status</th>
                                         <th data-sortable="true">Signed at</th>
                                         <th data-sortable="true">Error details</th>
@@ -360,9 +395,9 @@
 
                                     <td>
                                         <div class="cell-title"><c:out value="${item.qdsdId}" default="—"/></div>
-                                        <div class="cell-sub"><c:out value="${item.deviceId}" default="—"/></div>
                                     </td>
                                     <td><c:out value="${item.deviceModel}" default="—"/></td>
+                                    <td><c:out value="${item.factory}" default="—"/></td>
                                     <td><c:out value="${item.lifecycle}" default="—"/></td>
 
                                     <td>
@@ -399,17 +434,15 @@
 
                                 <c:if test="${reportType == 'users'}">
 
-                                    <td>
-                                        <div class="cell-title"><c:out value="${item.subscriberName}" default="—"/></div>
-                                        <div class="cell-sub"><c:out value="${empty item.organization ? '—' : pii.email(item.organization)}"/></div>
-                                    </td>
+                                    <td><c:out value="${item.subscriberName}" default="—"/></td>
+                                    <td><c:out value="${empty item.organization ? '—' : pii.email(item.organization)}"/></td>
                                     <td><c:out value="${item.actionName}" default="—"/></td>
                                     <td>
                                         <c:choose>
                                             <c:when test="${item.status eq 'Active' or item.status eq 'Success' or item.status eq 'Downloaded' or item.status eq 'Paired'}">
                                                 <span class="status-pill tone-success"><c:out value="${item.status}"/></span>
                                             </c:when>
-                                            <c:when test="${item.status eq 'Pending' or item.status eq 'Not Paired' or item.status eq 'Waiting for DSC'}">
+                                            <c:when test="${item.status eq 'Invited' or item.status eq 'Pending' or item.status eq 'Not Paired' or item.status eq 'Waiting for DSC'}">
                                                 <span class="status-pill tone-warning"><c:out value="${item.status}"/></span>
                                             </c:when>
                                             <c:when test="${item.status eq 'Suspended' or item.status eq 'Failed' or item.status eq 'Error' or item.status eq 'Revoked' or item.status eq 'Download Failed'}">
@@ -422,6 +455,7 @@
                                         </c:choose>
                                     </td>
                                     <td><c:out value="${item.eventDate}" default="—"/></td>
+                                    <td><c:out value="${item.signedDate}" default="—"/></td>
 
                                 </c:if>
 
@@ -431,12 +465,10 @@
                                     <c:choose>
 
 
-                                        <c:when test="${reportType == 'usage' or reportType == 'audit'}">
+                                        <c:when test="${reportType == 'usage'}">
 
-                                            <td>
-                                                <div class="cell-title"><c:out value="${item.qdsdId}" default="—"/></div>
-                                                <div class="cell-sub"><c:out value="${item.deviceId}" default="—"/></div>
-                                            </td>
+                                            <td><c:out value="${item.qdsdId}" default="—"/></td>
+                                            <td><c:out value="${item.subscriberName}" default="—"/></td>
                                             <td>
                                                 <c:choose>
                                                     <c:when test="${item.actionName eq 'Document Signed'}">
@@ -470,16 +502,52 @@
 
                                         </c:when>
 
+                                        <c:when test="${reportType == 'audit'}">
+
+                                            <td>
+                                                <c:choose>
+                                                    <c:when test="${not empty item.subscriberName}">
+                                                        <c:out value="${item.subscriberName}"/>
+                                                    </c:when>
+                                                    <c:otherwise>
+                                                        <c:out value="${item.actorName}" default="—"/>
+                                                    </c:otherwise>
+                                                </c:choose>
+                                            </td>
+                                            <td>
+                                                <c:choose>
+                                                    <c:when test="${item.actionName eq 'Document Signed' or item.actionName eq 'QDSD Paired' or item.actionName eq 'Back Office Login'}">
+                                                        <span class="status-pill tone-success">
+                                                            <c:out value="${item.actionName}"/>
+                                                        </span>
+                                                    </c:when>
+                                                    <c:when test="${item.actionName eq 'DSC Download Failed' or item.actionName eq 'Signing Failed' or item.actionName eq 'Back Office Login Failed'}">
+                                                        <span class="status-pill tone-danger">
+                                                            <c:out value="${item.actionName}"/>
+                                                        </span>
+                                                    </c:when>
+                                                    <c:otherwise>
+                                                        <span class="status-pill tone-neutral">
+                                                            <c:out value="${item.actionName}" default="—"/>
+                                                        </span>
+                                                    </c:otherwise>
+                                                </c:choose>
+                                            </td>
+                                            <td><c:out value="${item.qdsdId}" default="—"/></td>
+                                            <td><c:out value="${item.eventDate}" default="—"/></td>
+                                            <td><c:out value="${item.failureReason}" default="—"/></td>
+
+                                        </c:when>
+
 
                                         <c:when test="${reportType == 'device'}">
 
-                                            <td>
-                                                <div class="cell-title"><c:out value="${item.deviceId}" default="—"/></div>
-                                                <div class="cell-sub"><c:out value="${item.deviceModel}" default="—"/></div>
-                                            </td>
+                                            <td><c:out value="${item.deviceId}" default="—"/></td>
+                                            <td><c:out value="${item.deviceModel}" default="—"/></td>
                                             <td><c:out value="${item.qdsdId}" default="—"/></td>
                                             <td><c:out value="${item.subscriberName}" default="—"/></td>
                                             <td><c:out value="${item.organization}" default="—"/></td>
+                                            <td><c:out value="${item.factory}" default="—"/></td>
 
                                             <td>
                                                 <c:choose>
@@ -504,28 +572,25 @@
 
                                         <c:when test="${reportType == 'failure'}">
 
-                                            <td>
-                                                <div class="cell-title"><c:out value="${item.qdsdId}" default="—"/></div>
-                                                <div class="cell-sub"><c:out value="${empty item.deviceModel ? item.deviceId : item.deviceModel}" default="—"/></div>
-                                            </td>
+                                            <td><c:out value="${item.qdsdId}" default="—"/></td>
+                                            <td><c:out value="${item.deviceId}" default="—"/></td>
+                                            <td><c:out value="${item.deviceModel}" default="—"/></td>
                                             <td><c:out value="${item.actionName}" default="—"/></td>
-                                            <td><c:out value="${item.organization}" default="—"/></td>
+                                            <td><c:out value="${item.factory}" default="—"/></td>
                                             <td><c:out value="${item.eventDate}" default="—"/></td>
                                             <td><c:out value="${item.failureReason}" default="—"/></td>
 
                                         </c:when>
 
 
-                                        <c:when test="${reportType == 'download' or reportType == 'files'}">
+                                        <c:when test="${reportType == 'download'}">
 
-                                            <td>
-                                                <div class="cell-title"><c:out value="${item.certificateType}" default="—"/></div>
-                                                <div class="cell-sub"><c:out value="${item.qdsdId}" default="—"/></div>
-                                                <c:if test="${not empty item.deviceModel}">
-                                                    <div class="cell-sub"><c:out value="${item.deviceModel}"/></div>
-                                                </c:if>
-                                            </td>
-
+                                            <td><c:out value="${item.qdsdId}" default="—"/></td>
+                                            <td><c:out value="${item.certificateType}" default="—"/></td>
+                                            <td><c:out value="${item.serialNumber}" default="—"/></td>
+                                            <td><c:out value="${item.deviceModel}" default="—"/></td>
+                                            <td><c:out value="${item.subscriberName}" default="—"/></td>
+                                            <td><c:out value="${item.organization}" default="—"/></td>
                                             <td>
                                                 <c:choose>
                                                     <c:when test="${item.status eq 'Downloaded'}">
@@ -541,23 +606,45 @@
                                                     </c:otherwise>
                                                 </c:choose>
                                             </td>
-
                                             <td><c:out value="${item.eventDate}" default="—"/></td>
+                                            <td><c:out value="${item.failureReason}" default="—"/></td>
+
+                                        </c:when>
+
+                                        <c:when test="${reportType == 'files'}">
+
+                                            <td><c:out value="${item.certificateType}" default="—"/></td>
+                                            <td><c:out value="${item.documentName}" default="—"/></td>
+                                            <td><c:out value="${item.qdsdId}" default="—"/></td>
+                                            <td><c:out value="${item.subscriberName}" default="—"/></td>
+                                            <td>
+                                                <c:choose>
+                                                    <c:when test="${item.status eq 'SUCCESS'}">
+                                                        <span class="status-pill tone-success">SUCCESS</span>
+                                                    </c:when>
+                                                    <c:when test="${item.status eq 'FAILURE'}">
+                                                        <span class="status-pill tone-danger">FAILURE</span>
+                                                    </c:when>
+                                                    <c:otherwise>
+                                                        <span class="status-pill tone-neutral">
+                                                            <c:out value="${item.status}" default="—"/>
+                                                        </span>
+                                                    </c:otherwise>
+                                                </c:choose>
+                                            </td>
+                                            <td><c:out value="${item.eventDate}" default="—"/></td>
+                                            <td><c:out value="${item.failureReason}" default="—"/></td>
 
                                         </c:when>
 
 
                                         <c:when test="${reportType == 'signing'}">
 
-                                            <td>
-                                                <div class="cell-title"><c:out value="${item.transactionId}" default="—"/></div>
-                                                <div class="cell-sub"><c:out value="${item.qdsdId}" default="—"/></div>
-                                            </td>
-                                            <td>
-                                                <div class="cell-title"><c:out value="${item.documentName}" default="—"/></div>
-                                                <div class="cell-sub"><c:out value="${item.subscriberName}" default="—"/></div>
-                                            </td>
-
+                                            <td><c:out value="${item.qdsdId}" default="—"/></td>
+                                            <td><c:out value="${item.transactionId}" default="—"/></td>
+                                            <td><c:out value="${item.documentName}" default="—"/></td>
+                                            <td><c:out value="${item.subscriberName}" default="—"/></td>
+                                            <td><c:out value="${item.signingPlatform}" default="—"/></td>
                                             <td>
                                                 <c:set var="signingLabel"
                                                        value="${empty item.status ? '' : signingStatusLabels[item.status]}"/>
@@ -587,11 +674,7 @@
                                                     </c:otherwise>
 
                                                 </c:choose>
-                                                <c:if test="${not empty item.signingPlatform}">
-                                                    <div class="cell-sub"><c:out value="${item.signingPlatform}"/></div>
-                                                </c:if>
                                             </td>
-
                                             <td><c:out value="${item.signedDate}" default="—"/></td>
                                             <td><c:out value="${item.failureReason}" default="—"/></td>
 
@@ -607,7 +690,7 @@
 
                         <c:if test="${empty reportRows}">
                         <tr id="noRecordsRow">
-                            <td colspan="10" class="no-report-records">
+                            <td colspan="12" class="no-report-records">
                                 <c:choose>
                                     <c:when test="${not empty searchTerm or not empty selectedStatus or not empty selectedFacet or not empty selectedStage or not empty selectedAction or not empty selectedFailTab or not empty fromDate or not empty toDate}">
                                         No report records match the current search or filters.
@@ -621,6 +704,7 @@
                         </tbody>
 
                     </table>
+                    </div>
 
                 <c:if test="${totalRecords > 0}">
                 <c:set var="pagerPages" value="${totalPages > 0 ? totalPages : 1}"/>

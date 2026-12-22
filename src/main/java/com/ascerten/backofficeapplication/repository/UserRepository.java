@@ -62,8 +62,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
                 ) AS "eventDate",
                 CASE u.status
                     WHEN 1 THEN 'Active'
-                    WHEN 2 THEN 'Inactive'
-                    WHEN 3 THEN 'Pending'
+                    WHEN 2 THEN 'Suspended'
+                    WHEN 3 THEN 'Invited'
                     ELSE CAST(u.status AS varchar)
                 END AS "status",
                 NULL::varchar AS "serialNumber",
@@ -71,11 +71,24 @@ public interface UserRepository extends JpaRepository<User, Long> {
                 NULL::varchar AS "transactionId",
                 NULL::varchar AS "documentName",
                 NULL::varchar AS "signingPlatform",
-                NULL::varchar AS "signedDate",
-                NULL::varchar AS "failureReason"
+                TO_CHAR(
+                    last_login.login_at AT TIME ZONE 'Asia/Kolkata',
+                    'DD Mon YYYY, HH12:MI AM'
+                ) AS "signedDate",
+                NULL::varchar AS "failureReason",
+                NULL::varchar AS "factory",
+                NULL::varchar AS "actorName"
             FROM public.users_details u
             LEFT JOIN public.master_user_role r
                 ON r.id = u.user_role
+            LEFT JOIN LATERAL (
+                SELECT la.login_at
+                FROM public.login_audit la
+                WHERE la.users_details_id = u.id
+                  AND la.login_result = 'SUCCESS'
+                ORDER BY la.login_at DESC
+                LIMIT 1
+            ) last_login ON TRUE
             ORDER BY u.name ASC NULLS LAST, u.id ASC
             """, nativeQuery = true)
     List<ReportRowProjection> findUserReport();

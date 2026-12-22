@@ -15,38 +15,8 @@ public final class PairingActivityLabel {
     private PairingActivityLabel() {
     }
 
-    public static final String ACTION_LOG = """
-            CASE
-                WHEN a.action_name = 'Pairing Declined'
-                 AND (
-                    SELECT r.status
-                    FROM qdsd_mobile_registration r
-                    WHERE r.qdsd_id = l.qdsd_id
-                      AND r.status IN (3, 5)
-                      AND r.updated_date IS NOT NULL
-                      AND ABS(EXTRACT(EPOCH FROM (r.updated_date - l.created_date))) <= 2
-                      AND (
-                          NULLIF(BTRIM(l.host_details), '') IS NULL
-                          OR NULLIF(BTRIM(r.requested_hostname), '') IS NULL
-                          OR BTRIM(r.requested_hostname) = BTRIM(l.host_details)
-                      )
-                    ORDER BY ABS(EXTRACT(EPOCH FROM (r.updated_date - l.created_date))), r.id DESC
-                    LIMIT 1
-                 ) = 3
-                THEN 'Pairing Cancelled'
-                WHEN a.action_name = 'QDSD Paired'
-                 AND NOT EXISTS (
-                    SELECT 1
-                    FROM qdsd_mobile_history h
-                    WHERE h.qdsd_id = l.qdsd_id
-                      AND ABS(EXTRACT(EPOCH FROM (h.created_date - l.created_date))) <= 2
-                 )
-                THEN 'Pairing Approval Requested'
-                WHEN a.action_name = 'Signing Request Expired'
-                THEN 'Signing Approval Expired'
-                ELSE a.action_name
-            END
-            """;
+    // QDSD Manager shows the stored master_qdsd_action name.
+    public static final String ACTION_LOG = "a.action_name";
 
     public static final String REPORT = """
             CASE

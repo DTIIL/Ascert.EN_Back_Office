@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ascerten.backofficeapplication.util.PairingActivityLabel;
 
@@ -232,25 +233,30 @@ public class QdsdManagerRepository {
                 + LIVE_DSC_ACTION
                 + """
                 LEFT JOIN LATERAL (
-                    SELECT
-                        MAX(login.last_activity_at) AS last_activity_at
-                    FROM qdsd_login login
-                    WHERE login.qdsd_id = q.id
-                      AND current_pairing.id IS NOT NULL
-                      AND (
-                          login.pairing_id = current_pairing.id
-                          OR (
-                              login.pairing_id IS NULL
-                              AND login.last_activity_at IS NOT NULL
-                              AND login.last_activity_at >= current_pairing.created_date
-                              AND NOT EXISTS (
-                                  SELECT 1
-                                  FROM qdsd_login x
-                                  WHERE x.qdsd_id = q.id
-                                    AND x.pairing_id = current_pairing.id
-                              )
+                    SELECT MAX(used_at) AS last_activity_at
+                    FROM (
+                        SELECT login.logged_in_at AS used_at
+                        FROM qdsd_login login
+                        WHERE login.qdsd_id = q.id
+                          AND login.logged_in_at IS NOT NULL
+                        UNION ALL
+                        SELECT sd.signed_date
+                        FROM qdsd_signing_details sd
+                        WHERE sd.qdsd_id = q.id
+                          AND sd.signed_date IS NOT NULL
+                        UNION ALL
+                        SELECT l.created_date
+                        FROM qdsd_action_log l
+                        JOIN master_qdsd_action a
+                            ON a.id = l.action_id
+                        WHERE l.qdsd_id = q.id
+                          AND a.action_name IN (
+                              'QDSD Logged In',
+                              'Document Signed',
+                              'Signing Started',
+                              'DSC Installed'
                           )
-                      )
+                    ) used
                 ) last_login ON TRUE
 
                 ORDER BY q.id DESC
@@ -402,7 +408,12 @@ public class QdsdManagerRepository {
                 """
                 + QDSD_STATUS_CASE
                 + """
-                 AS qdsd_status
+                 AS qdsd_status,
+
+                    TO_CHAR(
+                        last_login.last_activity_at AT TIME ZONE 'Asia/Kolkata',
+                        'DD Mon YYYY, HH12:MI AM'
+                    ) AS last_used
 
                 FROM qdsd_details q
 
@@ -487,6 +498,33 @@ public class QdsdManagerRepository {
                 """
                 + LIVE_DSC_ACTION
                 + """
+                LEFT JOIN LATERAL (
+                    SELECT MAX(used_at) AS last_activity_at
+                    FROM (
+                        SELECT login.logged_in_at AS used_at
+                        FROM qdsd_login login
+                        WHERE login.qdsd_id = q.id
+                          AND login.logged_in_at IS NOT NULL
+                        UNION ALL
+                        SELECT sd.signed_date
+                        FROM qdsd_signing_details sd
+                        WHERE sd.qdsd_id = q.id
+                          AND sd.signed_date IS NOT NULL
+                        UNION ALL
+                        SELECT l.created_date
+                        FROM qdsd_action_log l
+                        JOIN master_qdsd_action a
+                            ON a.id = l.action_id
+                        WHERE l.qdsd_id = q.id
+                          AND a.action_name IN (
+                              'QDSD Logged In',
+                              'Document Signed',
+                              'Signing Started',
+                              'DSC Installed'
+                          )
+                    ) used
+                ) last_login ON TRUE
+
                 WHERE q.id = :id
                 """;
 
@@ -549,9 +587,14 @@ public class QdsdManagerRepository {
                       'DSC Download Approved',
                       'DSC Download Declined',
                       'DSC Download Started',
+                      'Signing Key Generated',
                       'DSC Installed',
                       'DSC Download Failed',
-                      'DSC Download Approval Expired'
+                      'DSC Download Approval Expired',
+                      'DSC Download Cancelled',
+                      'DSC Pre-approval Cancelled',
+                      'DSC Removal Declined',
+                      'DSC Removal Expired'
                   )
             ),
 
@@ -627,7 +670,15 @@ public class QdsdManagerRepository {
                 e.attempt_number,
 
                 CASE
-                    WHEN e.action_name = 'DSC Download Failed'
+                    WHEN e.action_name IN (
+                        'DSC Download Failed',
+                        'DSC Download Declined',
+                        'DSC Download Approval Expired',
+                        'DSC Download Cancelled',
+                        'DSC Pre-approval Cancelled',
+                        'DSC Removal Declined',
+                        'DSC Removal Expired'
+                    )
                         THEN attempt.failure_reason
                 END AS error_details
 
@@ -705,42 +756,64 @@ public class QdsdManagerRepository {
     }
 
 
-    // Status-aware event timestamp for signing history.
+    // Signing history uses the stored master action name for each signing step.
     public List<Object[]> getSigningHistoryByQdsdId(Long qdsdId) {
 
         String sql = """
             SELECT
-                sd.id,
+                l.id,
 
                 TO_CHAR(
-                    CASE
-                        WHEN sd.status IN (23, 26) THEN COALESCE(sd.signed_date, sd.updated_date, sd.created_date)
-                        WHEN sd.status IN (20, 21) THEN COALESCE(sd.approval_date, sd.updated_date, sd.created_date)
-                        WHEN sd.status IN (22, 24) THEN COALESCE(sd.updated_date, sd.created_date)
-                        WHEN sd.status = 25 THEN COALESCE(sd.updated_date, sd.expires_at, sd.created_date)
-                        ELSE sd.created_date
-                    END AT TIME ZONE 'Asia/Kolkata',
+                    l.created_date AT TIME ZONE 'Asia/Kolkata',
                     'DD Mon YYYY, HH12:MI AM'
                 ) AS signed_at,
 
-                sd.doc_name AS document,
-                CAST(sd.status AS varchar) AS status,
-                sd.requester_name AS signed_by,
-                sd.failure_reason AS error_details
+                signing.doc_name AS document,
+                a.action_name AS status,
+                signing.requester_name AS signed_by,
+                CASE
+                    WHEN a.action_name IN (
+                        'Signing Declined',
+                        'Signing Failed',
+                        'Signing Approval Expired'
+                    )
+                    THEN COALESCE(signing.failure_reason, signing.approval_remarks)
+                END AS error_details,
+                l.created_date AS sort_at
 
-            FROM qdsd_signing_details sd
+            FROM qdsd_action_log l
 
-            WHERE sd.qdsd_id = :qdsdId
+            JOIN master_qdsd_action a
+                ON a.id = l.action_id
+
+            LEFT JOIN LATERAL (
+                SELECT
+                    qs.doc_name,
+                    qs.requester_name,
+                    qs.failure_reason,
+                    qs.approval_remarks
+                FROM qdsd_signing_details qs
+                WHERE qs.qdsd_id = l.qdsd_id
+                  AND l.transaction_id IS NOT NULL
+                  AND qs.transaction_id = l.transaction_id
+                ORDER BY qs.created_date DESC, qs.id DESC
+                LIMIT 1
+            ) signing ON TRUE
+
+            WHERE l.qdsd_id = :qdsdId
+              AND a.action_name IN (
+                  'Signing Approval Requested',
+                  'Signing Approved',
+                  'Signing Declined',
+                  'Signing Started',
+                  'Document Signed',
+                  'Signing Failed',
+                  'Signing Approval Expired'
+              )
 
             ORDER BY
-                CASE
-                    WHEN sd.status IN (23, 26) THEN COALESCE(sd.signed_date, sd.updated_date, sd.created_date)
-                    WHEN sd.status IN (20, 21) THEN COALESCE(sd.approval_date, sd.updated_date, sd.created_date)
-                    WHEN sd.status IN (22, 24) THEN COALESCE(sd.updated_date, sd.created_date)
-                    WHEN sd.status = 25 THEN COALESCE(sd.updated_date, sd.expires_at, sd.created_date)
-                    ELSE sd.created_date
-                END DESC,
-                sd.id DESC
+                l.created_date DESC,
+                l.id DESC
             """;
 
         return entityManager
@@ -767,7 +840,14 @@ public class QdsdManagerRepository {
                 + PairingActivityLabel.ACTION_LOG
                 + """
                  AS status,
-                CAST(l.created_ip AS varchar) AS ip_address,
+                COALESCE(
+                    NULLIF(BTRIM(signing.requester_name), ''),
+                    NULLIF(BTRIM(s.name), '')
+                ) AS actor,
+                COALESCE(
+                    NULLIF(BTRIM(signing.doc_name), ''),
+                    dsc.ca_name
+                ) AS file_name,
                 COALESCE(
                     CASE
                         WHEN a.action_name = 'DSC Download Failed'
@@ -782,23 +862,35 @@ public class QdsdManagerRepository {
                     END,
                     NULLIF(BTRIM(l.host_details), ''),
                     related_host.host_details,
-                    NULLIF(BTRIM(signing.requested_hostname), ''),
-                    'Not applicable'
-                ) AS host_details
+                    NULLIF(BTRIM(signing.requested_hostname), '')
+                ) AS error_details,
+                l.created_date AS sort_at
 
             FROM qdsd_action_log l
 
             JOIN master_qdsd_action a
                 ON a.id = l.action_id
 
+            LEFT JOIN qdsd_pairing p
+                ON p.id = l.pairing_id
+
+            LEFT JOIN mobile_device_details m
+                ON m.id = COALESCE(l.mobile_device_id, p.mobile_device_id)
+
+            LEFT JOIN subscriber_details s
+                ON s.id = m.subscriber_id
+
             LEFT JOIN LATERAL (
-                SELECT NULLIF(
-                           (regexp_match(
-                               convert_from(c.envelope, 'UTF8'),
-                               '(^|\\n)failure_reason=([^\\n]*)'
-                           ))[2],
-                           ''
-                       ) AS failure_reason
+                SELECT
+                    NULLIF((regexp_match(convert_from(c.envelope, 'UTF8'), '(^|\\n)ca_name=([^\\n]*)'))[2], '')
+                        AS ca_name,
+                    NULLIF(
+                        (regexp_match(
+                            convert_from(c.envelope, 'UTF8'),
+                            '(^|\\n)failure_reason=([^\\n]*)'
+                        ))[2],
+                        ''
+                    ) AS failure_reason
                 FROM qdsd_command c
                 WHERE c.qdsd_id = l.qdsd_id
                   AND c.kind = 'DSC'
@@ -817,10 +909,12 @@ public class QdsdManagerRepository {
                     c.created_date DESC,
                     c.id DESC
                 LIMIT 1
-            ) dsc ON a.action_name = 'DSC Download Failed'
+            ) dsc ON a.action_name LIKE 'DSC %'
 
             LEFT JOIN LATERAL (
                 SELECT
+                    qs.requester_name,
+                    qs.doc_name,
                     qs.failure_reason,
                     qs.approval_remarks,
                     qs.requested_hostname
@@ -830,11 +924,9 @@ public class QdsdManagerRepository {
                   AND qs.transaction_id = l.transaction_id
                 ORDER BY qs.created_date DESC, qs.id DESC
                 LIMIT 1
-            ) signing ON a.action_name IN (
-                'Signing Failed',
-                'Signing Declined',
-                'Signing Approval Expired',
-                'Signing Request Expired'
+            ) signing ON (
+                a.action_name LIKE 'Signing %'
+                OR a.action_name = 'Document Signed'
             )
 
             LEFT JOIN LATERAL (
@@ -932,76 +1024,108 @@ public class QdsdManagerRepository {
                 + PairingActivityLabel.ACTION_LOG
                 + """
                  AS activity,
-                CAST(l.created_ip AS varchar) AS ip_address,
                 COALESCE(
-                    NULLIF(BTRIM(l.host_details), ''),
-                    related_host.host_details,
-                    NULLIF(BTRIM(signing_host.requested_hostname), ''),
-                    'Not applicable'
-                ) AS host_details
+                    NULLIF(BTRIM(signing.requester_name), ''),
+                    NULLIF(BTRIM(s.name), '')
+                ) AS actor,
+                COALESCE(
+                    NULLIF(BTRIM(signing.doc_name), ''),
+                    dsc.ca_name
+                ) AS file_name,
+                CAST(NULL AS varchar) AS attempt,
+                CASE
+                    WHEN a.action_name IN (
+                        'Pairing Failed',
+                        'Pairing Request Expired',
+                        'Pairing Declined',
+                        'Pairing Cancelled',
+                        'QDSD Login Declined',
+                        'Login Request Expired',
+                        'DSC Download Failed',
+                        'DSC Download Declined',
+                        'DSC Download Approval Expired',
+                        'DSC Download Cancelled',
+                        'DSC Pre-approval Cancelled',
+                        'DSC Removal Declined',
+                        'DSC Removal Expired',
+                        'Signing Declined',
+                        'Signing Failed',
+                        'Signing Approval Expired',
+                        'Signing Request Expired'
+                    )
+                    THEN COALESCE(
+                        CASE
+                            WHEN a.action_name = 'DSC Download Failed'
+                                THEN dsc.failure_reason
+                            WHEN a.action_name IN (
+                                    'Signing Failed',
+                                    'Signing Declined',
+                                    'Signing Approval Expired',
+                                    'Signing Request Expired'
+                                )
+                                THEN COALESCE(signing.failure_reason, signing.approval_remarks)
+                        END,
+                        NULLIF(BTRIM(l.host_details), '')
+                    )
+                END AS error_details,
+                l.created_date AS sort_at
 
             FROM qdsd_action_log l
 
             JOIN master_qdsd_action a
                 ON a.id = l.action_id
 
-            LEFT JOIN LATERAL (
-                SELECT COALESCE(
-                    (
-                        SELECT BTRIM(other.host_details)
-                        FROM qdsd_action_log other
-                        WHERE other.qdsd_id = l.qdsd_id
-                          AND other.id <> l.id
-                          AND NULLIF(BTRIM(other.host_details), '') IS NOT NULL
-                          AND ABS(EXTRACT(EPOCH FROM (other.created_date - l.created_date))) <= 1800
-                          AND (
-                              (l.transaction_id IS NOT NULL AND other.transaction_id = l.transaction_id)
-                              OR (l.pairing_id IS NOT NULL AND other.pairing_id = l.pairing_id)
-                              OR (
-                                  l.pairing_id IS NULL
-                                  AND l.mobile_device_id IS NOT NULL
-                                  AND other.mobile_device_id = l.mobile_device_id
-                              )
-                          )
-                        ORDER BY
-                            CASE
-                                WHEN l.transaction_id IS NOT NULL AND other.transaction_id = l.transaction_id THEN 0
-                                ELSE 1
-                            END,
-                            ABS(EXTRACT(EPOCH FROM (other.created_date - l.created_date))),
-                            other.id DESC
-                        LIMIT 1
-                    ),
-                    (
-                        SELECT MIN(BTRIM(other.host_details))
-                        FROM qdsd_action_log other
-                        WHERE other.qdsd_id = l.qdsd_id
-                          AND other.id <> l.id
-                          AND NULLIF(BTRIM(other.host_details), '') IS NOT NULL
-                          AND (
-                              (l.transaction_id IS NOT NULL AND other.transaction_id = l.transaction_id)
-                              OR (l.pairing_id IS NOT NULL AND other.pairing_id = l.pairing_id)
-                              OR (
-                                  l.pairing_id IS NULL
-                                  AND l.mobile_device_id IS NOT NULL
-                                  AND other.mobile_device_id = l.mobile_device_id
-                              )
-                          )
-                        HAVING COUNT(DISTINCT BTRIM(other.host_details)) = 1
-                    )
-                ) AS host_details
-            ) related_host ON NULLIF(BTRIM(l.host_details), '') IS NULL
+            LEFT JOIN qdsd_pairing p
+                ON p.id = l.pairing_id
+
+            LEFT JOIN mobile_device_details m
+                ON m.id = COALESCE(l.mobile_device_id, p.mobile_device_id)
+
+            LEFT JOIN subscriber_details s
+                ON s.id = m.subscriber_id
 
             LEFT JOIN LATERAL (
-                SELECT qs.requested_hostname
+                SELECT
+                    qs.requester_name,
+                    qs.doc_name,
+                    qs.failure_reason,
+                    qs.approval_remarks
                 FROM qdsd_signing_details qs
                 WHERE qs.qdsd_id = l.qdsd_id
                   AND l.transaction_id IS NOT NULL
                   AND qs.transaction_id = l.transaction_id
-                  AND NULLIF(BTRIM(qs.requested_hostname), '') IS NOT NULL
                 ORDER BY qs.created_date DESC, qs.id DESC
                 LIMIT 1
-            ) signing_host ON NULLIF(BTRIM(l.host_details), '') IS NULL
+            ) signing ON TRUE
+
+            LEFT JOIN LATERAL (
+                SELECT
+                    NULLIF((regexp_match(convert_from(c.envelope, 'UTF8'), '(^|\\n)ca_name=([^\\n]*)'))[2], '')
+                        AS ca_name,
+                    NULLIF((regexp_match(convert_from(c.envelope, 'UTF8'), '(^|\\n)failure_reason=([^\\n]*)'))[2], '')
+                        AS failure_reason
+                FROM qdsd_command c
+                WHERE c.qdsd_id = l.qdsd_id
+                  AND c.kind = 'DSC'
+                  AND c.created_date <= l.created_date
+                  AND (
+                      l.pairing_id IS NULL
+                      OR c.pairing_id = l.pairing_id
+                      OR c.pairing_id IS NULL
+                  )
+                ORDER BY
+                    CASE
+                        WHEN l.pairing_id IS NOT NULL AND c.pairing_id = l.pairing_id THEN 0
+                        WHEN c.pairing_id IS NULL THEN 1
+                        ELSE 2
+                    END,
+                    c.created_date DESC,
+                    c.id DESC
+                LIMIT 1
+            ) dsc ON (
+                a.action_name LIKE 'DSC %'
+                OR a.action_name = 'Signing Key Generated'
+            )
 
             WHERE l.qdsd_id = :qdsdId
 
@@ -1014,6 +1138,95 @@ public class QdsdManagerRepository {
                 .createNativeQuery(sql)
                 .setParameter("qdsdId", qdsdId)
                 .getResultList();
+    }
+
+    public List<Object[]> getOrphanExpiredSignings(Long qdsdId) {
+
+        String sql = """
+            SELECT
+                qs.id,
+                TO_CHAR(
+                    COALESCE(qs.updated_date, qs.expires_at, qs.created_date)
+                        AT TIME ZONE 'Asia/Kolkata',
+                    'DD Mon YYYY, HH12:MI AM'
+                ) AS created_date,
+                'Signing Approval Expired' AS activity,
+                qs.requester_name AS actor,
+                qs.doc_name AS file_name,
+                CAST(NULL AS varchar) AS attempt,
+                qs.failure_reason AS error_details,
+                COALESCE(qs.updated_date, qs.expires_at, qs.created_date) AS sort_at
+            FROM qdsd_signing_details qs
+            WHERE qs.qdsd_id = :qdsdId
+              AND qs.status = 25
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM qdsd_action_log l
+                  JOIN master_qdsd_action a
+                      ON a.id = l.action_id
+                  WHERE l.qdsd_id = qs.qdsd_id
+                    AND l.transaction_id IS NOT NULL
+                    AND l.transaction_id = qs.transaction_id
+                    AND a.action_name IN (
+                        'Signing Approval Expired',
+                        'Signing Request Expired'
+                    )
+              )
+            ORDER BY
+                COALESCE(qs.updated_date, qs.expires_at, qs.created_date) DESC,
+                qs.id DESC
+            """;
+
+        return entityManager
+                .createNativeQuery(sql)
+                .setParameter("qdsdId", qdsdId)
+                .getResultList();
+    }
+
+    public Object[] getQdsdStatusRow(Long id) {
+        List<?> results = entityManager
+                .createNativeQuery("""
+                    SELECT
+                        q.id,
+                        ms.status,
+                        q.mobile_device_id,
+                        current_pairing.id
+                    FROM qdsd_details q
+                    JOIN master_qdsd_status ms
+                        ON ms.id = q.status
+                    LEFT JOIN LATERAL (
+                        SELECT p.id
+                        FROM qdsd_pairing p
+                        WHERE p.qdsd_id = q.id
+                          AND p.closed_date IS NULL
+                          AND q.mobile_device_id IS NOT NULL
+                          AND p.mobile_device_id = q.mobile_device_id
+                          AND p.binding_no = q.binding_no
+                        ORDER BY p.created_date DESC NULLS LAST, p.id DESC
+                        LIMIT 1
+                    ) current_pairing ON TRUE
+                    WHERE q.id = :id
+                    """)
+                .setParameter("id", id)
+                .getResultList();
+        if (results.isEmpty()) {
+            return null;
+        }
+        return (Object[]) results.get(0);
+    }
+
+    @Transactional
+    public int updateQdsdStatus(Long id, short statusId) {
+        return entityManager
+                .createNativeQuery("""
+                    UPDATE qdsd_details
+                    SET status = :statusId,
+                        updated_date = NOW()
+                    WHERE id = :id
+                    """)
+                .setParameter("statusId", statusId)
+                .setParameter("id", id)
+                .executeUpdate();
     }
 
 }

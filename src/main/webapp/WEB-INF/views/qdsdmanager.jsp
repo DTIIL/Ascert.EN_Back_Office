@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=37">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/globals.css?v=56">
 </head>
 
 <body>
@@ -23,7 +23,7 @@
 
     <main class="app-content">
 
-            <section class="qdsd-section">
+            <section class="qdsd-section fixed-table-page">
 
                 <header class="qdsd-bar">
                     <div class="qdsd-heading">
@@ -141,17 +141,18 @@
                 </c:if>
 
                 <!-- QDSD Table -->
-                <div class="qdsd-table-card" id="qdsd-grid">
-                    <div class="qdsd-table-scroll">
+                <div class="qdsd-table-card fixed-table-card" id="qdsd-grid">
+                    <div class="qdsd-table-scroll fixed-table-scroll">
                         <table class="qdsd-table">
                             <thead>
                                 <tr>
                                     <th class="col-qdsd">Serial Number</th>
-                                    <th>Subscriber</th>
+                                    <th class="col-subscriber">Subscriber</th>
+                                    <th class="col-org">Organisation</th>
                                     <th class="col-status">Status</th>
                                     <th class="col-used">Last used</th>
                                     <th class="col-menu" data-export-ignore></th>
-                                    <th class="col-open" data-export-ignore></th>
+                                    <th class="col-open" data-export-ignore>Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -161,32 +162,26 @@
                                             <c:set var="rawId" value="${empty qdsd.qdsdId ? '' : qdsd.qdsdId}"/>
                                             <c:set var="chip" value="${qdsd.qdsdStatus}"/>
                                             <c:set var="tone" value="neutral"/>
-                                            <c:set var="detail" value="${qdsd.pairingStatus}"/>
                                             <c:choose>
                                                 <c:when test="${qdsd.qdsdStatus eq 'Suspended'}">
                                                     <c:set var="chip" value="Suspended"/>
                                                     <c:set var="tone" value="warning"/>
-                                                    <c:set var="detail" value="Suspended"/>
                                                 </c:when>
                                                 <c:when test="${qdsd.pairingStatus eq 'Not Paired' or qdsd.qdsdStatus eq 'UNASSIGNED' or qdsd.qdsdStatus eq 'MANUFACTURING'}">
                                                     <c:set var="chip" value="Not paired"/>
                                                     <c:set var="tone" value="neutral"/>
-                                                    <c:set var="detail" value="Waiting for a Subscriber"/>
                                                 </c:when>
                                                 <c:when test="${qdsd.downloadStatus eq 'Download Failed' or qdsd.qdsdStatus eq 'Error'}">
                                                     <c:set var="chip" value="Download failed"/>
                                                     <c:set var="tone" value="danger"/>
-                                                    <c:set var="detail" value="${empty qdsd.pairingStatus ? 'Download failed' : qdsd.pairingStatus} · download failed"/>
                                                 </c:when>
                                                 <c:when test="${qdsd.qdsdStatus eq 'Waiting for DSC' or qdsd.downloadStatus eq 'Pending'}">
                                                     <c:set var="chip" value="Waiting for DSC"/>
                                                     <c:set var="tone" value="info"/>
-                                                    <c:set var="detail" value="${empty qdsd.pairingStatus ? 'Download not started' : qdsd.pairingStatus} · download not started"/>
                                                 </c:when>
                                                 <c:when test="${qdsd.qdsdStatus eq 'Ready' or qdsd.downloadStatus eq 'Downloaded'}">
                                                     <c:set var="chip" value="Ready"/>
                                                     <c:set var="tone" value="success"/>
-                                                    <c:set var="detail" value="${empty qdsd.pairingStatus ? 'DSC downloaded' : qdsd.pairingStatus} · DSC downloaded"/>
                                                 </c:when>
                                             </c:choose>
                                             <c:set var="detailHref" value="${pageContext.request.contextPath}/qdsdmanager/details/${qdsd.id}"/>
@@ -196,16 +191,13 @@
                                                         <strong><c:out value="${empty rawId ? '—' : rawId}"/></strong>
                                                     </a>
                                                 </td>
-                                                <td>
-                                                    <div class="qdsd-person">
-                                                        <strong><c:out value="${empty qdsd.assignedUser ? 'Unassigned' : qdsd.assignedUser}"/></strong>
-                                                        <span><c:out value="${empty qdsd.organization ? 'No organisation' : qdsd.organization}"/></span>
-                                                    </div>
+                                                <td class="qdsd-subscriber">
+                                                    <strong><c:out value="${empty qdsd.assignedUser ? 'Unassigned' : qdsd.assignedUser}"/></strong>
                                                 </td>
+                                                <td class="qdsd-org"><c:out value="${empty qdsd.organization ? '—' : qdsd.organization}"/></td>
                                                 <td>
                                                     <div class="qdsd-status">
                                                         <span class="qdsd-pill is-${tone}"><i></i><c:out value="${chip}"/></span>
-                                                        <span><c:out value="${detail}"/></span>
                                                     </div>
                                                 </td>
                                                 <td class="qdsd-used"><c:out value="${empty qdsd.lastUsed ? '—' : qdsd.lastUsed}"/></td>
@@ -234,7 +226,7 @@
                                     </c:when>
                                     <c:otherwise>
                                         <tr>
-                                            <td colspan="6">
+                                            <td colspan="7">
                                                 <div class="qdsd-empty">
                                                     <span class="qdsd-empty-icon" aria-hidden="true">
                                                         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>

@@ -16,6 +16,12 @@ public record FactoryProvisioningDeviceDTO(
         String lifecycle,
         Integer bindingNo,
         Integer keygenCounter,
-        Integer signCounter
+        Integer signCounter,
+        String serialNumber,
+        String publicKeyLabel,
+        String failureOutcome,
+        String failureReason,
+        Boolean attestVerified,
+        String deviceCertHash
 ) {
 }
